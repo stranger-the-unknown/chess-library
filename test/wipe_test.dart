@@ -79,6 +79,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(find.text('Tüm verileri sıfırla'), 300);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Tüm verileri sıfırla'));
     await tester.pumpAndSettle();
 

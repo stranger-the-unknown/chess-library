@@ -101,6 +101,10 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: SettingsScreen()));
     await tester.pumpAndSettle();
-    expect(find.textContaining('paplay, pw-play, aplay'), findsOneWidget);
+    // Görünüm ayarları uzadığında ses bölümü henüz oluşturulmamış olabilir.
+    final warning = find.textContaining('paplay, pw-play, aplay');
+    await tester.scrollUntilVisible(warning, 350, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(warning, findsOneWidget);
   });
 }

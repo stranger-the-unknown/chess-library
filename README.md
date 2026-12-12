@@ -163,9 +163,9 @@ pressing play at the start, no stopping it in time and trimming at the end.
    screen may be recorded. The video's sound is made from the app's own
    move sounds: every sound complete and in step with the picture; no
    audio recording permission is needed.
-2. Recording starts once the dialogs have fully closed: 1 second of the
-   starting position, then playback at the playback speed, then 2 seconds
-   on the final position.
+2. Recording begins after the dialogs close. The first move starts
+   400 ms into the video. Subsequent moves follow your chosen speed,
+   allowing time for any capture duels. The last position stays for 2 seconds.
 3. The video stops and is saved by itself: on Android in **Movies/Chess
    Library** (it shows up in the gallery), on Linux in **Videos/Chess
    Library**.
@@ -560,14 +560,27 @@ to keep them: take a backup before you uninstall.
 
 ---
 
+## Board and study
+
+- Tap **2D / 3D** in the game toolbar to switch views. The cinematic
+  board uses a fixed perspective, sculpted pieces and optional capture
+  duels. Openings, puzzles and screen recordings use the same view.
+- Start **Blindfold chess** to play both sides on an empty board. Hold
+  the eye control to check the position. You can also hide the pieces
+  from the game menu when playing against the engine.
+- In a saved game, tap the engine line to try a variation up to a selected
+  move or play the entire line. The game itself stays unchanged.
+- If both names are available, **Copy player names** in the game menu
+  produces a title such as “Robert James Fischer - Boris Spassky”.
+- Copying FEN or opening analysis from a puzzle uses the displayed
+  position, including a move selected in the history.
+
 ## Settings
 
-- **Theme** — dark, light or follow the system. Default: follows the
-  system.
-- **Colour and icon** — ten looks: Green (the default), Night blue, Sky
-  blue, Teal, Purple, Burgundy, Coral, Gold, Coffee, Charcoal. A look
-  changes the app's accent colour, the tint of its surfaces and the logo
-  on the main menu; each look has a dark and a light mode. **On Android
+- **Theme** offers light, dark, system and eight intermediate palettes.
+  A palette sets the background, card and text colours together.
+- **Colour and icon** offers 20 accent and logo combinations.
+  Pick one independently of the surface palette. **On Android
   the app's icon changes too**: when it does, the app closes and reopens
   itself once (Android closes an app that was opened from the old icon),
   the icon on the home screen may take a few seconds to refresh, and a
@@ -575,10 +588,9 @@ to keep them: take a backup before you uninstall.
   again from the app drawer). On Linux and Windows only the colours
   change; the icon stays the same.
 - **Language** — system, Turkish, English.
-- **Board style** — 32 choices:
-  - **12 flat colours** (brown, green, tournament, blue, grey, slate,
-    sand, purple, ivory, rose, teal, midnight) — no image file, drawn
-    directly, sharp at any size.
+- **Board style** offers 44 choices.
+  - **24 flat colour schemes** are drawn directly, including Eclipse,
+    Fjord, Malachite and Saffron.
   - **3 wood boards** (dark wood, walnut, oak) — made for this project.
   - **17 textures**: four woods, two maples, marble, blue marble, stone,
     metal, leather, canvas, olive, green plastic, pink pyramid, purple
@@ -586,11 +598,8 @@ to keep them: take a backup before you uninstall.
 - **Piece set** — 16 choices: Cburnett (default), Chessnut, RhosGFX,
   Fantasy, Spatial, Celtic, Kiwen Suwi, Firi, Totoy, Papercut, Merida,
   Mono, Letter, Pirouetti, Pixel, MPChess.
-- **Show square names** — the coordinate colour comes from the board you
-  chose: the text takes the opposite colour of the square it sits on. On
-  boards whose two square colours are close to each other, such as stone
-  and marble, the contrast is measured and the text falls back to black
-  or white so it does not disappear.
+- **Show square names** uses board-specific colours and adds a contrasting
+  outline on low-contrast boards.
 - Legal move hints, last move highlight, move animation, engine arrows.
 - **Daily solved count** — shows the daily counter on puzzle list cards.
 - **Show the result at the end** — in saved games the result card appears

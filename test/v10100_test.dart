@@ -190,7 +190,7 @@ void main() {
       RecordingSession.active = false;
     });
 
-    testWidgets('oyun: pencereler kapanınca başlıyor, 1 sn başlangıç, '
+    testWidgets('oyun: pencereler kapanınca başlıyor, 400 ms başlangıç, '
         'izleme, 2 sn son, kaydediliyor', (tester) async {
       await _pump(tester, _game);
       await tester.tap(find.byTooltip(t('game.toEnd')));
@@ -209,8 +209,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
       expect(recorder.events.last, startsWith('begin Fischer - Spassky '));
 
-      await tester.pump(const Duration(milliseconds: 900));
-      expect(_cursor(tester), -1, reason: '1 sn başlangıç konumu');
+      await tester.pump(const Duration(milliseconds: 349));
+      expect(_cursor(tester), -1);
+      await tester.pump(const Duration(milliseconds: 51));
+      expect(_cursor(tester), 0, reason: 'ilk hamle ek tempo beklemiyor');
       for (var i = 0; i < 7; i++) {
         await tester.pump(const Duration(milliseconds: 500));
       }
@@ -234,7 +236,7 @@ void main() {
     testWidgets('kayıt sırasında dokunmak izlemeyi bozmuyor', (tester) async {
       await _pump(tester, _game);
       await _openMenuItem(tester, t('record.menu'));
-      await tester.pump(const Duration(milliseconds: 2200));
+      await tester.pump(const Duration(milliseconds: 1100));
       expect(_cursor(tester), 0);
       await tester.tap(find.byType(ChessBoardWidget), warnIfMissed: false);
       await tester.tap(find.byTooltip(t('common.pause')), warnIfMissed: false);
@@ -253,7 +255,7 @@ void main() {
         (tester) async {
       await _pump(tester, _game);
       await _openMenuItem(tester, t('record.menu'));
-      await tester.pump(const Duration(milliseconds: 2200));
+      await tester.pump(const Duration(milliseconds: 1100));
       recorder.exit!('Videolar/Chess Library/yarım.mp4');
       await tester.pump();
       await tester.pump();
@@ -486,7 +488,7 @@ void main() {
       await _openMenuItem(tester, t('record.menu'));
       asked.clear();
       // Son hamleden sonraki 2 saniyelik bekleyişin içine kadar.
-      for (var i = 0; i < 11; i++) {
+      for (var i = 0; i < 9; i++) {
         await tester.pump(const Duration(milliseconds: 500));
       }
       expect(_cursor(tester), 5, reason: 'son hamle oynandı');
@@ -578,7 +580,7 @@ void main() {
         (tester) async {
       await _pump(tester, _game);
       await _openMenuItem(tester, t('record.menu'));
-      await tester.pump(const Duration(milliseconds: 2200));
+      await tester.pump(const Duration(milliseconds: 1100));
       recorder.exit!('Videolar/Chess Library/yarım.mp4');
       await tester.pump();
       await tester.pump();

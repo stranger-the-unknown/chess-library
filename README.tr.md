@@ -152,8 +152,9 @@ zamanında durdurmak ve fazlasını kırpmak gerekmez.
 1. Tahta başa sarılır. Android her seferinde "ekranı kaydetsin mi?" diye
    sorar. Videonun sesi uygulamanın kendi hamle seslerinden üretilir: her
    ses eksiksiz ve görüntüyle aynı anda; ses kaydı izni gerekmez.
-2. Kayıt, pencereler tamamen kapandıktan sonra başlar: 1 saniye başlangıç
-   konumu, sonra izleme hızıyla oynatma, sonda 2 saniye son konum.
+2. Pencereler kapandıktan sonra kayıt başlar. İlk hamle 400 ms sonra
+   oynanır. Sonraki hamleler seçtiğin hızda ilerler. Düellolar açıksa
+   taş alma sahnesinin bitmesi beklenir. Son konum 2 saniye kalır.
 3. Video kendiliğinden durur ve kaydedilir: Android'de **Filmler/Chess
    Library** (galeride görünür), Linux'ta **Videolar/Chess Library**.
 
@@ -531,13 +532,27 @@ silmeden önce yedek al.
 
 ---
 
+## Tahta ve çalışma
+
+- Oyun ekranının üstündeki **2B / 3B** düğmesi görünümü değiştirir.
+  Sinematik tahta sabit perspektif, özel taşlar ve isteğe bağlı düellolar
+  kullanır. Açılış, bulmaca ve ekran kaydı da aynı seçimi izler.
+- **Körleme satranç** ile boş tahtada iki tarafa da hamle yapabilirsin.
+  Konumu kontrol etmek için göz düğmesini basılı tut. Oyun menüsünden
+  motora karşı oynarken de taşları gizleyebilirsin.
+- Kayıtlı oyunda motor satırına dokun. Seçtiğin hamleye kadar ilerle veya
+  **Tümünü oyna** ile varyantı dene. Asıl oyun değişmez.
+- İki ad da varsa oyun menüsündeki **Oyuncu adlarını kopyala** komutu
+  “Robert James Fischer - Boris Spassky” biçiminde bir başlık hazırlar.
+- Bulmacada FEN kopyalama ve analiz o anda gösterilen konumu kullanır.
+  Geçmişteki bir hamleyi seçtiğinde de bu geçerlidir.
+
 ## Ayarlar
 
-- **Tema** — koyu, açık ya da sistemi izle. Varsayılan: sistemi izler.
-- **Renk ve simge** — on görünüm: Yeşil (varsayılan), Gece mavisi, Gök
-  mavisi, Petrol, Mor, Bordo, Mercan, Altın, Kahve, Antrasit. Seçilen
-  görünüm uygulamanın vurgu rengini, zeminlerin tonunu ve ana menüdeki
-  logoyu değiştirir; her görünümün koyu ve açık kipi vardır. **Android'de
+- **Tema** ile açık, koyu, sistem veya sekiz ara tondan birini seç.
+  Ara tonlar zemin, kart ve yazı renklerini birlikte değiştirir.
+- **Renk ve simge** için 20 seçenek vardır. Vurgu rengini ve logoyu
+  temadan bağımsız seçebilirsin. **Android'de
   uygulamanın simgesi de değişir**: simge değişirken uygulama bir kez
   kendiliğinden kapanıp yeniden açılır (Android, eski simgeyle açılmış
   uygulamayı kapatıyor), ana ekrandaki simgenin yenilenmesi birkaç saniye
@@ -545,10 +560,9 @@ silmeden önce yedek al.
   çekmecesinden yeniden eklenir). Linux'ta ve Windows'ta yalnızca renkler
   değişir, simge aynı kalır.
 - **Dil** — sistem, Türkçe, İngilizce.
-- **Tahta görünümü** — 32 seçenek:
-  - **12 düz renk** (kahve, yeşil, turnuva, mavi, gri, arduvaz, kum,
-    mor, fildişi, gül, deniz yeşili, gece mavisi) — görsel dosyası
-    yoktur, doğrudan çizilir, her ölçüde keskin çıkar.
+- **Tahta görünümü** için 44 seçenek vardır.
+  - **24 düz renk** doğrudan çizilir. Yeni seçenekler arasında Tutulma,
+    Fiyort, Malakit ve Safran bulunur.
   - **3 ahşap** (koyu ahşap, ceviz, meşe) — bu proje için üretildi.
   - **17 doku**: dört ahşap, iki akçaağaç, mermer, mavi mermer, taş,
     metal, deri, kanvas, zeytin, yeşil plastik, pembe piramit, mor
@@ -556,11 +570,8 @@ silmeden önce yedek al.
 - **Taş takımı** — 16 seçenek: Cburnett (varsayılan), Chessnut, RhosGFX,
   Fantasy, Spatial, Celtic, Kiwen Suwi, Firi, Totoy, Papercut, Merida,
   Mono, Letter, Pirouetti, Pixel, MPChess.
-- **Kare adlarını göster** — koordinatların rengi seçtiğin tahtadan
-  gelir: yazı, üzerinde durduğu karenin karşıt rengini alır. Taş ve
-  mermer gibi iki kare rengi birbirine yakın olan tahtalarda yazı
-  kaybolmasın diye karşıtlık ölçülür ve gerekirse siyah ya da beyaza
-  düşülür.
+- **Kare adlarını göster** harf ve rakamları tahtaya uygun renklerle
+  çizer. Düşük kontrastlı tahtalarda yazı kenarları belirginleştirilir.
 - Yasal hamle göstergeleri, son hamle vurgusu, hamle animasyonu,
   motor okları.
 - **Bugün çözülen sayısı** — bulmaca listesi kartlarında günlük sayacı

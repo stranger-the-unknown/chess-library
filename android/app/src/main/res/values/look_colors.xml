@@ -10,4 +10,14 @@
     <color name="ic_look_altin_bg">#D2A04E</color>
     <color name="ic_look_kahve_bg">#EADBC0</color>
     <color name="ic_look_antrasit_bg">#3A3C41</color>
+    <color name="ic_look_zumrut_bg">#0C5044</color>
+    <color name="ic_look_safak_bg">#522A4E</color>
+    <color name="ic_look_kuzey_bg">#273372</color>
+    <color name="ic_look_lavanta_bg">#D2C4F0</color>
+    <color name="ic_look_ates_bg">#782F1E</color>
+    <color name="ic_look_buz_bg">#B2DEED</color>
+    <color name="ic_look_sakura_bg">#F4B8C9</color>
+    <color name="ic_look_safir_bg">#19348E</color>
+    <color name="ic_look_orman_bg">#30482B</color>
+    <color name="ic_look_bakir_bg">#4E2A2B</color>
 </resources>

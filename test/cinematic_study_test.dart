@@ -1,0 +1,350 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:chess_pgn_reader/l10n/app_strings.dart';
+import 'package:chess_pgn_reader/models/chess_engine.dart' as engine;
+import 'package:chess_pgn_reader/models/puzzle.dart';
+import 'package:chess_pgn_reader/models/video_title.dart';
+import 'package:chess_pgn_reader/screens/game_screen.dart';
+import 'package:chess_pgn_reader/screens/puzzles/puzzle_solve_screen.dart';
+import 'package:chess_pgn_reader/services/engine/search_result.dart';
+import 'package:chess_pgn_reader/services/settings_service.dart';
+import 'package:chess_pgn_reader/theme/app_look.dart';
+import 'package:chess_pgn_reader/theme/app_theme.dart';
+import 'package:chess_pgn_reader/theme/surface_tone.dart';
+import 'package:chess_pgn_reader/widgets/chess_board_widget.dart';
+import 'package:chess_pgn_reader/widgets/captured_pieces.dart';
+import 'package:chess_pgn_reader/widgets/cinematic_board.dart';
+import 'package:chess_pgn_reader/widgets/move_list.dart';
+import 'package:chess_pgn_reader/widgets/piece_widget.dart';
+import 'package:chess_pgn_reader/widgets/watch_speed_button.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final settings = SettingsService.instance;
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  String? copied;
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({
+      'soundEnabled': false,
+      'soundDefaultsRestored': true,
+      'hapticsEnabled': false,
+    });
+    await settings.load();
+    Strings.language = AppLanguage.turkish;
+    copied = null;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = call.arguments['text'] as String;
+      }
+      return null;
+    });
+    messenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/wakelock'),
+        (call) async => null);
+  });
+
+  tearDown(() {
+    GameScreen.debugAnalyze = null;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+    Strings.language = AppLanguage.system;
+  });
+
+  Future<void> open(WidgetTester tester, Widget child) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await tester
+        .pumpWidget(MaterialApp(home: Scaffold(body: Center(child: child))));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> menu(WidgetTester tester, String key) async {
+    await tester.tap(find.byType(PopupMenuButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(t(key)));
+    await tester.tap(find.text(t(key)));
+    await tester.pumpAndSettle();
+  }
+
+  ChessBoardWidget board(WidgetTester tester) =>
+      tester.widget<ChessBoardWidget>(find.byType(ChessBoardWidget).last);
+
+  test('video titles keep compound surnames and accents', () {
+    expect(videoTitle('Van der Wiel, John', 'José Raúl Capablanca'),
+        'John Van der Wiel - José Raúl Capablanca');
+    expect(videoTitle('?', 'A'), isNull);
+    expect(videoTitle('A', null), isNull);
+  });
+
+  test('surface, accent and card text remain readable in all combinations', () {
+    for (final tone in SurfaceTone.values.where((e) => e.background != null)) {
+      for (final look in AppLook.values) {
+        final brightness =
+            tone.mode == ThemeMode.light ? Brightness.light : Brightness.dark;
+        final s = AppTheme.surfaceScheme(look, brightness, tone);
+        expect(s.surface, tone.background);
+        for (final text in [
+          s.onSurface,
+          s.onSurfaceVariant,
+          s.primary,
+          s.secondary,
+          s.error
+        ]) {
+          expect(AppTheme.contrast(text, s.surfaceContainerHighest),
+              greaterThanOrEqualTo(4.5));
+        }
+      }
+    }
+  });
+
+  test('legacy preferences and new preferences survive reload', () async {
+    SharedPreferences.setMockInitialValues({'themeMode': ThemeMode.dark.index});
+    await settings.load();
+    expect(settings.tone, SurfaceTone.dark);
+    settings.tone = SurfaceTone.mist;
+    settings.cinematic = true;
+    settings.duels = false;
+    await pumpEventQueue();
+    await settings.load();
+    expect(settings.tone, SurfaceTone.mist);
+    expect(settings.cinematic, isTrue);
+    expect(settings.playDuels, isFalse);
+    expect(settings.appLook, AppLook.yesil);
+  });
+
+  testWidgets('black captures get white contours on a dark surface',
+      (tester) async {
+    final game = engine.ChessGame();
+    for (final uci in ['e2e4', 'd7d5', 'e4d5']) {
+      game.makeMove(game.moveFromUci(uci)!);
+    }
+    await open(
+        tester,
+        Theme(
+            data: AppTheme.dark,
+            child: CapturedPieces(side: engine.Color.white, game: game)));
+    final outline = find.byWidgetPredicate((widget) =>
+        widget is ColorFiltered &&
+        widget.colorFilter ==
+            const ColorFilter.mode(Colors.white, BlendMode.srcIn));
+    expect(outline, findsNWidgets(4));
+  });
+
+  test(
+      'coordinates are individually inked on the eight textured or muted boards',
+      () {
+    for (final name in [
+      'sand',
+      'ivory',
+      'stone',
+      'metal',
+      'leather',
+      'olive',
+      'wood2',
+      'marble'
+    ]) {
+      expect(BoardAssets.outlineCoordinates(name), isTrue);
+      expect(BoardAssets.coordinateColor(name, onLightSquare: true),
+          isNot(BoardAssets.coordinateColor(name, onLightSquare: false)));
+    }
+  });
+
+  test('perspective round trip on every square', () {
+    final camera = BoardCamera(360);
+    for (int i = 0; i < 64; i++) {
+      final p = Offset((i % 8 + .5) * 45, (i ~/ 8 + .5) * 45);
+      expect(
+          (p - camera.unproject(camera.project(p))).distance, lessThan(.001));
+    }
+  });
+
+  for (final flipped in [false, true]) {
+    testWidgets('perspective board accepts e4, flipped=$flipped',
+        (tester) async {
+      settings.cinematic = true;
+      String? move;
+      await open(
+          tester,
+          ChessBoardWidget(
+              game: engine.ChessGame(),
+              flipped: flipped,
+              onMove: (m) => move = m.uci));
+      final rect = tester.getRect(find.byType(ChessBoardWidget));
+      final camera = BoardCamera(rect.width);
+      for (final row in [6, 4]) {
+        final center =
+            Offset(flipped ? 3.5 : 4.5, (flipped ? 7 - row : row) + .5) *
+                (rect.width / 8);
+        await tester.tapAt(rect.topLeft + camera.project(center));
+        await tester.pump();
+      }
+      expect(move, 'e2e4');
+    });
+  }
+
+  testWidgets('a drag on the near rank uses the projected target',
+      (tester) async {
+    settings.cinematic = true;
+    String? move;
+    await open(
+        tester,
+        ChessBoardWidget(
+            game: engine.ChessGame(), onMove: (m) => move = m.uci));
+    final rect = tester.getRect(find.byType(ChessBoardWidget));
+    final camera = BoardCamera(rect.width);
+    Offset at(double row) =>
+        rect.topLeft + camera.project(Offset(.5, row) * (rect.width / 8));
+    final gesture = await tester.startGesture(at(6.7));
+    await gesture.moveTo(at(6.2));
+    await tester.pump();
+    await gesture.moveTo(at(4.5));
+    await gesture.up();
+    await tester.pump();
+    expect(move, 'a2a4');
+  });
+
+  testWidgets('capture duel finishes and can be disabled', (tester) async {
+    settings.cinematic = true;
+    const pace = Duration(milliseconds: 500);
+    expect(settings.moveDelay('exd5', pace),
+        greaterThan(SettingsService.duelTime));
+    expect(settings.moveDelay('e4', pace), pace);
+    final game = engine.ChessGame();
+    for (final uci in ['e2e4', 'd7d5']) {
+      game.makeMove(game.moveFromUci(uci)!);
+    }
+    await open(tester, ChessBoardWidget(game: game));
+    final move = game.moveFromUci('e4d5')!;
+    game.makeMove(move);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body:
+                Center(child: ChessBoardWidget(game: game, lastMove: move)))));
+    await tester.pump();
+    final duel = find
+        .byWidgetPredicate((w) => w is CustomPaint && w.painter is Encounter);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(duel, findsOneWidget);
+    await tester.pump(SettingsService.duelTime);
+    await tester.pump();
+    expect(duel, findsNothing);
+    settings.duels = false;
+    expect(settings.moveDelay('exd5', pace), pace);
+    await tester.pump();
+  });
+
+  testWidgets(
+      'blindfold hides the pieces and supports hold to peek and legal moves',
+      (tester) async {
+    await open(tester, const GameScreen(startBlindfold: true));
+    final pieces = find.descendant(
+        of: find.byType(ChessBoardWidget), matching: find.byType(PieceWidget));
+    expect(pieces, findsNothing);
+    final hold = await tester
+        .startGesture(tester.getCenter(find.text(t('studio.peek'))));
+    await tester.pump();
+    expect(pieces, findsNWidgets(32));
+    await hold.up();
+    await tester.pump();
+    expect(pieces, findsNothing);
+    final rect = tester.getRect(find.byType(ChessBoardWidget));
+    for (final row in [6.5, 4.5]) {
+      await tester.tapAt(rect.topLeft + Offset(4.5, row) * (rect.width / 8));
+      await tester.pump();
+    }
+    expect(board(tester).lastMove?.uci, 'e2e4');
+    expect(pieces, findsNothing);
+  });
+
+  testWidgets('PGN title copied in White - Black order even when flipped',
+      (tester) async {
+    await open(
+        tester,
+        const GameScreen(
+            startFlipped: true,
+            uciMoves: ['e2e4'],
+            whiteName: 'Fischer, Robert James',
+            blackName: 'Spassky, Boris'));
+    await menu(tester, 'studio.copy');
+    expect(copied, 'Robert James Fischer - Boris Spassky');
+  });
+
+  testWidgets('only one speed has a check during dismissal', (tester) async {
+    WatchSpeed? chosen;
+    await open(
+        tester,
+        WatchSpeedButton(
+            value: WatchSpeed.normal, onSelected: (v) => chosen = v));
+    await tester.tap(find.byIcon(Icons.speed_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    await tester.tap(find.text(WatchSpeed.fast.label));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.byIcon(Icons.check_rounded).evaluate().length,
+        lessThanOrEqualTo(1));
+    await tester.pumpAndSettle();
+    expect(chosen, WatchSpeed.fast);
+  });
+
+  for (final all in [false, true]) {
+    testWidgets('engine line stays in exploration, full=$all', (tester) async {
+      const line = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'b2b4'];
+      GameScreen.debugAnalyze = (fen) async => const SearchResult(
+          bestMoveUci: 'e2e4', scoreCp: 25, depth: 16, nodes: 800, pvUci: line);
+      await open(
+          tester,
+          const GameScreen(
+              uciMoves: ['d2d4', 'd7d5'], startWithAnalysis: true));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('try-engine-line')));
+      await tester.pumpAndSettle();
+      final button = find.byKey(const ValueKey('pv-1'));
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      await tester.tap(all ? find.text(t('studio.all')) : button);
+      await tester.pumpAndSettle();
+      for (int i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 450));
+      }
+      expect(board(tester).lastMove?.uci, all ? 'b2b4' : 'e7e5');
+      final list = tester.widget<MoveList>(find.byType(MoveList));
+      expect(list.moves.map((e) => e.uci), ['d2d4', 'd7d5']);
+      expect(list.currentIndex, -1);
+    });
+  }
+
+  testWidgets('puzzle FEN and analysis use the visible ply', (tester) async {
+    final puzzle = Puzzle(
+        id: 'x',
+        fen: engine.ChessGame().fen,
+        solution: ['e2e4', 'e7e5', 'g1f3']);
+    await open(
+        tester,
+        PuzzleSolveScreen(
+            collection:
+                PuzzleCollection(id: 'c', name: 'Study', puzzles: [puzzle]),
+            puzzles: [puzzle],
+            initialIndex: 0));
+    final b = board(tester);
+    b.onMove!(b.game.moveFromUci('e2e4')!);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    final live = board(tester).game.fen;
+    expect(live, isNot(puzzle.fen));
+    await menu(tester, 'common.copyFen');
+    expect(copied, live);
+    tester.widget<MoveList>(find.byType(MoveList)).onMoveTap(0);
+    await tester.pumpAndSettle();
+    final visible = board(tester).game.fen;
+    expect(visible, isNot(live));
+    await menu(tester, 'common.copyFen');
+    expect(copied, visible);
+    await menu(tester, 'common.openInAnalysis');
+    expect(board(tester).game.fen, visible);
+  });
+}

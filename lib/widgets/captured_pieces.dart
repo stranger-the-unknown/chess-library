@@ -75,7 +75,11 @@ class CapturedPieces extends StatelessWidget {
               engine.PieceType.queen,
             ])
               if (captured[type] != null)
-                _stack(engine.Piece(type, opponent), captured[type]!),
+                _stack(
+                    engine.Piece(type, opponent),
+                    captured[type]!,
+                    opponent == engine.Color.black &&
+                        Theme.of(context).brightness == Brightness.dark),
             if (advantage > 0)
               Padding(
                 padding: const EdgeInsets.only(left: 6),
@@ -95,7 +99,30 @@ class CapturedPieces extends StatelessWidget {
   }
 
   /// Aynı türden taşlar üst üste bindirilerek yer kazanılır.
-  Widget _stack(engine.Piece piece, int count) {
+  Widget _stack(engine.Piece piece, int count, bool outline) {
+    final glyph = PieceWidget(piece: piece, size: size);
+    final icon = !outline
+        ? glyph
+        : Stack(
+            clipBehavior: Clip.none,
+            children: [
+              for (final offset in const [
+                Offset(-1, 0),
+                Offset(1, 0),
+                Offset(0, -1),
+                Offset(0, 1)
+              ])
+                Transform.translate(
+                  offset: offset,
+                  child: ColorFiltered(
+                    colorFilter:
+                        const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+                    child: glyph,
+                  ),
+                ),
+              glyph,
+            ],
+          );
     final overlap = size * 0.42;
     return Padding(
       padding: const EdgeInsets.only(right: 5),
@@ -103,11 +130,12 @@ class CapturedPieces extends StatelessWidget {
         width: size + overlap * (count - 1),
         height: size,
         child: Stack(
+          clipBehavior: Clip.none,
           children: [
             for (int i = 0; i < count; i++)
               Positioned(
                 left: i * overlap,
-                child: PieceWidget(piece: piece, size: size),
+                child: icon,
               ),
           ],
         ),

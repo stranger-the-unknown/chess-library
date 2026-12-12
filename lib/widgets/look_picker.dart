@@ -11,9 +11,10 @@ Future<AppLook?> showLookPicker(BuildContext context, AppLook current) {
   return showModalBottomSheet<AppLook>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: 560),
     builder: (sheetContext) => SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -30,7 +31,7 @@ Future<AppLook?> showLookPicker(BuildContext context, AppLook current) {
             ),
             LayoutBuilder(
               builder: (context, constraints) {
-                // Telefonda beşerli iki sıra; dar ekranda dörderli.
+                // Telefonda beşerli sıralar; dar ekranda dörderli.
                 final columns = constraints.maxWidth >= 320 ? 5 : 4;
                 final width = constraints.maxWidth / columns;
                 return Wrap(
@@ -98,7 +99,17 @@ class _LookTile extends StatelessWidget {
                 ),
                 child: AppLogo(look: look, size: 46),
               ),
-              const SizedBox(height: 4),
+              Container(
+                margin: const EdgeInsets.only(top: 3, bottom: 5),
+                width: 32,
+                height: 4,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(4),
+                  color: scheme.brightness == Brightness.dark
+                      ? look.accentDark
+                      : look.accentLight,
+                ),
+              ),
               Text(
                 label,
                 textAlign: TextAlign.center,

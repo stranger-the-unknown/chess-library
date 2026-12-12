@@ -248,7 +248,8 @@ class _ChessAppState extends State<ChessApp> {
     return AnimatedBuilder(
       animation: SettingsService.instance,
       builder: (context, _) {
-        final mode = SettingsService.instance.themeMode;
+        final tone = SettingsService.instance.tone;
+        final mode = tone.mode;
         final look = SettingsService.instance.appLook;
         final isDark = mode == ThemeMode.dark ||
             (mode == ThemeMode.system &&
@@ -260,8 +261,8 @@ class _ChessAppState extends State<ChessApp> {
             statusBarIconBrightness:
                 isDark ? Brightness.light : Brightness.dark,
             systemNavigationBarColor: isDark
-                ? AppTheme.darkFor(look).colorScheme.surface
-                : AppTheme.lightFor(look).colorScheme.surface,
+                ? AppTheme.withTone(look, Brightness.dark, tone).colorScheme.surface
+                : AppTheme.withTone(look, Brightness.light, tone).colorScheme.surface,
             systemNavigationBarIconBrightness:
                 isDark ? Brightness.light : Brightness.dark,
           ),
@@ -282,8 +283,8 @@ class _ChessAppState extends State<ChessApp> {
           supportedLocales: const [Locale('tr'), Locale('en')],
           title: t('app.title'),
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightFor(look),
-          darkTheme: AppTheme.darkFor(look),
+          theme: AppTheme.withTone(look, Brightness.light, tone),
+          darkTheme: AppTheme.withTone(look, Brightness.dark, tone),
           themeMode: mode,
           // Son açık sekmede açılıyor (10.14.0); geri tuşu yine önce
           // Oyna'ya dönüyor.

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/cursors.dart';
 import 'app_look.dart';
+import 'surface_tone.dart';
 
 /// Uygulamanın renk paleti ve tema tanımları.
 ///
@@ -89,8 +90,7 @@ class AppTheme {
   /// Seçili görünümün teması (10.13.0). [AppLook.yesil] bugüne kadarki
   /// temanın aynısıdır; ötekilerde vurgu rengi ve zeminlerin tonu değişir.
   static ThemeData darkFor(AppLook look) => _themeFor(look, Brightness.dark);
-  static ThemeData lightFor(AppLook look) =>
-      _themeFor(look, Brightness.light);
+  static ThemeData lightFor(AppLook look) => _themeFor(look, Brightness.light);
 
   static final Map<String, ThemeData> _lookThemes = {};
 
@@ -99,6 +99,58 @@ class AppTheme {
         '${look.id}/${brightness.name}',
         () => _build(schemeFor(look, brightness)),
       );
+
+  static ThemeData withTone(
+      AppLook look, Brightness brightness, SurfaceTone tone) {
+    if (tone.background == null) return _themeFor(look, brightness);
+    return _lookThemes.putIfAbsent(
+        [look.id, brightness.name, tone.name].join('/'),
+        () => _build(surfaceScheme(look, brightness, tone)));
+  }
+
+  static ColorScheme surfaceScheme(
+      AppLook look, Brightness brightness, SurfaceTone tone) {
+    final base = schemeFor(look, brightness);
+    final surface = tone.background;
+    final dark = brightness == Brightness.dark;
+    if (surface == null || dark != (tone.mode == ThemeMode.dark)) return base;
+    final ink = dark ? Colors.white : Colors.black;
+    Color mix(double amount) => Color.lerp(surface, ink, amount)!;
+    final raised = mix(.115);
+    // Preserve the accent hue and ensure contrast even on the highest card.
+    Color readable(Color color) {
+      for (int i = 0; i <= 20; i++) {
+        final candidate = Color.lerp(color, ink, i / 20)!;
+        if (contrast(candidate, raised) >= 4.5) return candidate;
+      }
+      return ink;
+    }
+
+    final accent = readable(base.primary);
+    final secondary = readable(base.secondary);
+    final error = readable(base.error);
+    return base.copyWith(
+      surface: surface,
+      surfaceContainerLowest:
+          Color.lerp(surface, dark ? Colors.black : Colors.white, .14),
+      surfaceContainerLow: mix(.028),
+      surfaceContainer: mix(.055),
+      surfaceContainerHigh: mix(.085),
+      surfaceContainerHighest: raised,
+      onSurface: mix(.96),
+      onSurfaceVariant: readable(mix(.74)),
+      outline: mix(.48),
+      outlineVariant: mix(.22),
+      primary: accent,
+      onPrimary: _readableOn(accent),
+      secondary: secondary,
+      onSecondary: _readableOn(secondary),
+      error: error,
+      onError: _readableOn(error),
+      inverseSurface: mix(.9),
+      onInverseSurface: surface,
+    );
+  }
 
   /// Görünümün renk tablosu.
   ///
@@ -135,8 +187,8 @@ class AppTheme {
               .toColor(),
       onPrimaryContainer: dark
           ? HSLColor.fromColor(look.accentLight)
-              .withSaturation(
-                  math.min(HSLColor.fromColor(look.accentLight).saturation, 0.5))
+              .withSaturation(math.min(
+                  HSLColor.fromColor(look.accentLight).saturation, 0.5))
               .withLightness(0.95)
               .toColor()
           : accentHsl.withLightness(0.12).toColor(),

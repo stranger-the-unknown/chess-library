@@ -11,6 +11,7 @@ import 'prefs_write.dart';
 
 import '../l10n/app_strings.dart';
 import '../theme/app_look.dart';
+import '../theme/surface_tone.dart';
 
 /// İzleme hızı: "İzle" ile oynatılırken hamleler arasındaki süre.
 ///
@@ -61,7 +62,7 @@ class SettingsService extends ChangeNotifier {
   // Tema varsayılanı **cihazın kendi ayarı**: telefon gece modundaysa
   // uygulama da gece modunda açılır. Kullanıcı ayarlardan açıkça birini
   // seçerse seçim kaydedilir ve cihazı izlemeyi bırakır.
-  ThemeMode _themeMode = ThemeMode.system;
+  SurfaceTone _tone = SurfaceTone.system;
   AppLanguage _language = AppLanguage.system;
 
   /// Uygulamanın görünümü (vurgu rengi, zemin tonu, simge); koyu / açık
@@ -72,6 +73,8 @@ class SettingsService extends ChangeNotifier {
 
   String _pieceSet = _defaultPieceSet;
   String _boardTheme = _defaultBoardTheme;
+  bool _cinematic = false;
+  bool _duels = true;
   bool _showCoordinates = true;
 
   /// Tahta boyutu seçeneği (0 küçük, 1 orta, 2 büyük). Yalnızca iki
@@ -80,6 +83,7 @@ class SettingsService extends ChangeNotifier {
 
   /// Masaüstünde hamle listesi yanda mı (dikey), altta mı (yatay)?
   bool _showEngineArrows = true;
+
   /// Tahta teması -> seçim/ok rengi (0xAARRGGBB).
   final Map<String, int> _boardAccentColors = {};
   bool _showLegalMoves = true;
@@ -142,11 +146,22 @@ class SettingsService extends ChangeNotifier {
   @visibleForTesting
   static bool? debugVibrationSupported;
 
-  ThemeMode get themeMode => _themeMode;
+  SurfaceTone get tone => _tone;
+  ThemeMode get themeMode => _tone.mode;
   AppLook get appLook => _appLook;
   AppLanguage get language => _language;
   String get pieceSet => _pieceSet;
   String get boardTheme => _boardTheme;
+  bool get cinematic => _cinematic;
+  bool get duels => _duels;
+  bool get playDuels => _cinematic && _duels && _animateMoves;
+
+  static const duelTime = Duration(milliseconds: 1680);
+
+  Duration moveDelay(String san, Duration pace) =>
+      playDuels && san.contains('x') && pace < duelTime
+          ? duelTime + const Duration(milliseconds: 80)
+          : pace;
   bool get showCoordinates => _showCoordinates;
 
   int get boardSize => _boardSize;
@@ -203,9 +218,10 @@ class SettingsService extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _prefs = prefs;
     await _resetSoundDefaults(prefs);
-    _themeMode = ThemeMode.values[
+    final legacyMode = ThemeMode.values[
         (_int(prefs, 'themeMode') ?? ThemeMode.system.index)
             .clamp(0, ThemeMode.values.length - 1)];
+    _tone = SurfaceTone.fromStored(_string(prefs, 'surfaceTone'), legacyMode);
     _language = AppLanguage.values[
         (_int(prefs, 'language') ?? AppLanguage.system.index)
             .clamp(0, AppLanguage.values.length - 1)];
@@ -216,15 +232,17 @@ class SettingsService extends ChangeNotifier {
     // Kayitli ad artik listede yoksa (eski surumden guncelleme) varsayilana
     // donulur; aksi halde bulunamayan bir varlik yuklenmeye calisilir.
     final storedPieceSet = _string(prefs, 'pieceSet');
-    _pieceSet = storedPieceSet != null &&
-            BoardAssets.pieceSets.contains(storedPieceSet)
-        ? storedPieceSet
-        : _defaultPieceSet;
+    _pieceSet =
+        storedPieceSet != null && BoardAssets.pieceSets.contains(storedPieceSet)
+            ? storedPieceSet
+            : _defaultPieceSet;
     final storedBoard = _string(prefs, 'boardTheme');
-    _boardTheme = storedBoard != null &&
-            BoardAssets.boards.contains(storedBoard)
-        ? storedBoard
-        : _defaultBoardTheme;
+    _boardTheme =
+        storedBoard != null && BoardAssets.boards.contains(storedBoard)
+            ? storedBoard
+            : _defaultBoardTheme;
+    _duels = _bool(prefs, 'duels') ?? true;
+    _cinematic = _bool(prefs, 'cinematic') ?? false;
     _showCoordinates = _bool(prefs, 'showCoordinates') ?? true;
     _boardSize = (_int(prefs, 'boardSize') ?? 1).clamp(0, 2);
     _showEngineArrows = _bool(prefs, 'showEngineArrows') ?? true;
@@ -340,9 +358,13 @@ class SettingsService extends ChangeNotifier {
     future.catchError((_) {});
   }
 
-  set themeMode(ThemeMode value) {
-    _themeMode = value;
-    _set('themeMode', value.index);
+  set themeMode(ThemeMode value) =>
+      tone = SurfaceTone.values.byName(value.name);
+
+  set tone(SurfaceTone value) {
+    _tone = value;
+    _set('themeMode', value.mode.index);
+    _set('surfaceTone', value.name);
     notifyListeners();
   }
 
@@ -378,6 +400,18 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  set duels(bool value) {
+    _duels = value;
+    _set('duels', value);
+    notifyListeners();
+  }
+
+  set cinematic(bool value) {
+    _cinematic = value;
+    _set('cinematic', value);
+    notifyListeners();
+  }
+
   set showCoordinates(bool value) {
     _showCoordinates = value;
     _set('showCoordinates', value);
@@ -401,7 +435,6 @@ class SettingsService extends ChangeNotifier {
   }
 
   List<int> get accentPalette => BoardAssets.accentPalette;
-
 
   set showLegalMoves(bool value) {
     _showLegalMoves = value;
@@ -446,7 +479,6 @@ class SettingsService extends ChangeNotifier {
     _set('opponentLevel', value);
     notifyListeners();
   }
-
 
   set showDailyCount(bool value) {
     _showDailyCount = value;
@@ -560,6 +592,18 @@ class BoardAssets {
     'rose',
     'teal',
     'midnight',
+    'eclipse',
+    'fjord',
+    'sakura',
+    'malachite',
+    'copper',
+    'glacier',
+    'amethyst',
+    'terracotta',
+    'lagoon',
+    'graphite',
+    'moss',
+    'saffron',
     'dark_wood',
     'walnut',
     'oak',
@@ -599,6 +643,18 @@ class BoardAssets {
     'rose',
     'teal',
     'midnight',
+    'eclipse',
+    'fjord',
+    'sakura',
+    'malachite',
+    'copper',
+    'glacier',
+    'amethyst',
+    'terracotta',
+    'lagoon',
+    'graphite',
+    'moss',
+    'saffron',
   };
 
   static bool isFlat(String name) => flatBoards.contains(name);
@@ -632,6 +688,18 @@ class BoardAssets {
   /// karşıt kare rengini alır. Böylece koordinatlar her tahtayla uyumlu
   /// görünür ve ayrıca bir ayar gerekmez.
   static const Map<String, (int, int)> _squareColors = {
+    'eclipse': (0xDCC69E, 0x37435A),
+    'fjord': (0xCDE5DC, 0x386677),
+    'sakura': (0xFFE1D9, 0x904967),
+    'malachite': (0xE2D9AE, 0x286052),
+    'copper': (0xFFE1C2, 0x904E37),
+    'glacier': (0xEAF5FF, 0x566DAC),
+    'amethyst': (0xE6D8FB, 0x675380),
+    'terracotta': (0xF7CDAB, 0x884839),
+    'lagoon': (0xBEF5EA, 0x116873),
+    'graphite': (0xBFC4C8, 0x393E44),
+    'moss': (0xE0E9B9, 0x536A3E),
+    'saffron': (0xFFDF96, 0x8B5824),
     'brown': (0xF0D9B5, 0xB58863),
     'green': (0xEEEED2, 0x769656),
     'tournament': (0xE8E9CC, 0x5E8A4E),
@@ -708,8 +776,25 @@ class BoardAssets {
   /// alışılmış tahtaların görünümü değişmesin.
   static const double _minCoordinateContrast = 2.0;
 
+  // Dokularda ortalama kare rengi, köşenin tonuyla örtüşmeyebiliyor.
+  // Açık ve koyu zeminde ayrı mürekkepler kullan.
+  static const _inks = {
+    'sand': (0xFF653F18, 0xFFFFF8E7),
+    'ivory': (0xFF564532, 0xFF473525),
+    'stone': (0xFF242529, 0xFFFAFBFF),
+    'metal': (0xFF192938, 0xFFF2FAFF),
+    'leather': (0xFF543819, 0xFFFFF9E6),
+    'olive': (0xFF302E15, 0xFFFFFFE9),
+    'wood2': (0xFF301A07, 0xFFFFE9B6),
+    'marble': (0xFF102D20, 0xFFF0FFF4),
+  };
+
+  static bool outlineCoordinates(String board) => _inks.containsKey(board);
+
   static int coordinateColor(String board, {required bool onLightSquare}) {
     final pair = _squareColors[board] ?? _fallbackSquares;
+    final ink = _inks[board];
+    if (ink != null) return onLightSquare ? ink.$1 : ink.$2;
     final background = onLightSquare ? pair.$1 : pair.$2;
     final opposite = onLightSquare ? pair.$2 : pair.$1;
     if (contrastRatio(opposite, background) >= _minCoordinateContrast) {
@@ -743,8 +828,19 @@ class BoardAssets {
 
   static int defaultMarkColor(String board) => accentPalette.first;
 
-
   static const Map<String, String> _labels = {
+    'amethyst': 'Ametist',
+    'terracotta': 'Kiremit',
+    'lagoon': 'Lagün',
+    'graphite': 'Grafit',
+    'moss': 'Yosun',
+    'saffron': 'Safran',
+    'eclipse': 'Tutulma',
+    'fjord': 'Fiyort',
+    'sakura': 'Kiraz Çiçeği',
+    'malachite': 'Malakit',
+    'copper': 'Bakır',
+    'glacier': 'Buzul',
     'purple': 'Mor',
     'ivory': 'Fildişi',
     'rose': 'Gül',
@@ -780,6 +876,18 @@ class BoardAssets {
   };
 
   static const Map<String, String> _labelsEn = {
+    'amethyst': 'Amethyst',
+    'terracotta': 'Terracotta',
+    'lagoon': 'Lagoon',
+    'graphite': 'Graphite',
+    'moss': 'Moss',
+    'saffron': 'Saffron',
+    'eclipse': 'Eclipse',
+    'fjord': 'Fjord',
+    'sakura': 'Cherry Blossom',
+    'malachite': 'Malachite',
+    'copper': 'Copper',
+    'glacier': 'Glacier',
     'purple': 'Purple',
     'ivory': 'Ivory',
     'rose': 'Rose',

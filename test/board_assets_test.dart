@@ -77,9 +77,9 @@ void main() {
       }
     });
 
-    test('otuz iki tahta var ve hiçbiri yinelenmiyor', () {
-      expect(BoardAssets.boards, hasLength(32));
-      expect(BoardAssets.boards.toSet(), hasLength(32));
+    test('kırk dört tahta var ve hiçbiri yinelenmiyor', () {
+      expect(BoardAssets.boards, hasLength(44));
+      expect(BoardAssets.boards.toSet(), hasLength(44));
     });
 
     test('görselli tahtaların dosyası pakette var', () async {

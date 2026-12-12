@@ -452,7 +452,7 @@ class _StudyViewState extends State<_StudyView> {
     if (_mode != StudyMode.practice) return;
     if (_cursor >= widget.opening.uciMoves.length - 1) return;
 
-    await Future<void>.delayed(_replyPace);
+    await Future<void>.delayed(SettingsService.instance.moveDelay(_san(_cursor), _replyPace));
     if (!mounted || token != _token || _mode != StudyMode.practice) return;
     _goTo(_cursor + 1);
   }
@@ -487,20 +487,26 @@ class _StudyViewState extends State<_StudyView> {
   void _startAutoTimer() {
     _autoTimer?.cancel();
     final pace = SettingsService.instance.openingWatchSpeed.pace;
-    _autoTimer = Timer.periodic(pace, (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_cursor >= widget.opening.uciMoves.length - 1) {
-        _stopAutoPlay();
-        return;
-      }
-      _goTo(_cursor + 1);
-      // Son hamlede hemen duruyor: tuş bir tur beklemeden "Baştan
-      // izle"ye dönsün.
-      if (_cursor >= widget.opening.uciMoves.length - 1) _stopAutoPlay();
-    });
+    final delay = _cursor >= 0 && _cursor < _entries.length
+        ? SettingsService.instance.moveDelay(_entries[_cursor].san, pace)
+        : pace;
+    _autoTimer = Timer(delay, _autoStep);
+  }
+
+  void _autoStep() {
+    if (!mounted) return;
+    if (_cursor >= widget.opening.uciMoves.length - 1) {
+      _stopAutoPlay();
+      return;
+    }
+    _goTo(_cursor + 1);
+    // Son hamlede hemen duruyor: tuş bir tur beklemeden "Baştan
+    // izle"ye dönsün.
+    if (_cursor >= widget.opening.uciMoves.length - 1) {
+      _stopAutoPlay();
+    } else {
+      _startAutoTimer();
+    }
   }
 
   /// İzlemeyi durdurur; [resumeEngine] ise izlemeden önce açık olan
@@ -531,6 +537,8 @@ class _StudyViewState extends State<_StudyView> {
     final done = Completer<void>();
     _watchDone = done;
     _toggleAutoPlay();
+    // Kayıt girişindeki bekleme yeterli. İlk hamleye bir tempo daha ekleme.
+    if (_autoPlaying) _autoStep();
     if (!_autoPlaying && !done.isCompleted) done.complete();
     return done.future;
   }
@@ -625,7 +633,7 @@ class _StudyViewState extends State<_StudyView> {
     // en az bu kadar bekleniyor.
     if (_cursor < widget.opening.uciMoves.length - 1) {
       final token = _token;
-      await Future<void>.delayed(_replyPace);
+      await Future<void>.delayed(SettingsService.instance.moveDelay(_san(_cursor), _replyPace));
       if (!mounted || token != _token || _mode != StudyMode.practice) return;
       _goTo(_cursor + 1);
     }

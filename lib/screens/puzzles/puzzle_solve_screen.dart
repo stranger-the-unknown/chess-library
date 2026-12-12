@@ -551,8 +551,10 @@ class _PuzzleSolveScreenState extends State<PuzzleSolveScreen> {
     }
     // Kayıtlı dizide arama yok, cevap anında gelirdi.
     final thought = DateTime.now().difference(started);
-    if (thought < _movePace) {
-      await Future<void>.delayed(_movePace - thought);
+    final minimum = _moves.isEmpty ? _movePace :
+        SettingsService.instance.moveDelay(_moves.last.san, _movePace);
+    if (thought < minimum) {
+      await Future<void>.delayed(minimum - thought);
     }
     if (!mounted || token != _loadToken || _game.fen != fen) return;
 
@@ -716,7 +718,8 @@ class _PuzzleSolveScreenState extends State<PuzzleSolveScreen> {
       // Çözen tarafın hamlesi kendi sesiyle, rakibinki rakip sesiyle.
       SoundService.instance.playForSan(entry.san, opponent: !solverMove);
       // Çözüm gösterimi bilerek daha yavaş: izlenerek takip ediliyor.
-      await Future<void>.delayed(_solutionPace);
+      await Future<void>.delayed(
+          SettingsService.instance.moveDelay(entry.san, _solutionPace));
       // Gösterim sürerken başka bulmacaya geçilmiş olabilir.
       if (!mounted || token != _loadToken) return;
     }
@@ -916,7 +919,7 @@ class _PuzzleSolveScreenState extends State<PuzzleSolveScreen> {
                   _deleteNote();
                   break;
                 case 'fen':
-                  Clipboard.setData(ClipboardData(text: _puzzle.fen));
+                  Clipboard.setData(ClipboardData(text: (_viewGame ?? _game).fen));
                   AppDialogs.snack(context, t('common.fenCopied'));
                   break;
                 case 'png':
@@ -939,11 +942,12 @@ class _PuzzleSolveScreenState extends State<PuzzleSolveScreen> {
                   );
                   break;
                 case 'analyze':
+                  final visibleFen = (_viewGame ?? _game).fen;
                   Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (_) => GameScreen(
-                        startFen: _puzzle.fen,
+                        startFen: visibleFen,
                         title: t('puzzles.analysisTitle'),
                         // Tahta bulmacada göründüğü yönde açılıyor: siyah
                         // çözüyorsa siyahın gözünden (açılış çalışma

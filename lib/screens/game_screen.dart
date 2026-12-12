@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import '../l10n/app_strings.dart';
 import '../models/chess_engine.dart' as engine;
 import '../models/move_entry.dart';
+import '../models/video_title.dart';
+import '../widgets/engine_line_picker.dart';
 import '../models/repetition.dart';
 import '../models/pgn_parser.dart';
 import '../models/playlist.dart';
@@ -95,6 +97,8 @@ class GameScreen extends StatefulWidget {
   /// Motora karşı oyunda seviye (yoksa ayarlardaki seviye).
   final int? engineLevelIndex;
 
+  final bool startBlindfold;
+
   /// Oyuncuların adları (PGN'den). Tahtanın üstünde ve altında
   /// gösterilir; tahta döndüğünde yer değiştirirler.
   final String? whiteName;
@@ -111,6 +115,7 @@ class GameScreen extends StatefulWidget {
     this.initialResult,
     this.playerColor = engine.Color.white,
     this.engineLevelIndex,
+    this.startBlindfold = false,
     this.whiteName,
     this.blackName,
     this.pgnTags,
@@ -181,6 +186,7 @@ class GameScreen extends StatefulWidget {
 
 class _GameScreenState extends State<GameScreen> {
   late String _startFen;
+  String? _pgnVideoTitle;
   late engine.ChessGame _game;
 
   final List<MoveEntry> _history = [];
@@ -278,6 +284,9 @@ class _GameScreenState extends State<GameScreen> {
   bool _loadedGame = false;
 
   // Motor
+  late bool _blindfold = widget.startBlindfold;
+  bool _peeking = false;
+  bool get _hidden => _blindfold && !_peeking;
   bool _analysisOn = false;
   final GlobalKey _boardImageKey = GlobalKey();
   bool _thinking = false;
@@ -317,7 +326,7 @@ class _GameScreenState extends State<GameScreen> {
     // Listede önceki oyundan geçildiyse analiz açık kalıyor. Motor hemen
     // sorulmuyor: önceki oyunun ekranı kapanırken motordaki her işi
     // iptal ediyor ve bu, aynı karede başlatılan isteği de düşürürdü.
-    if (widget.startWithAnalysis && widget.mode != GameMode.versusEngine) {
+    if (!_blindfold && widget.startWithAnalysis && widget.mode != GameMode.versusEngine) {
       _analysisOn = true;
       _analysisDebounce =
           Timer(const Duration(milliseconds: 700), _runAnalysis);
@@ -359,6 +368,7 @@ class _GameScreenState extends State<GameScreen> {
     if (widget.pgnContent != null) {
       final parser = PgnParser();
       if (parser.parse(widget.pgnContent!)) {
+        _pgnVideoTitle = videoTitle(parser.headers['White'], parser.headers['Black']);
         _startFen = parser.startFen ?? _startFen;
         _history
           ..clear()
@@ -462,7 +472,7 @@ class _GameScreenState extends State<GameScreen> {
       _explore.add(entry);
       // Denemenin amacı değerlendirmeyi görmek; analiz kapalıysa açılır.
       // 10.9.0'dan beri ayarla ("Deneme hamlesinde motoru aç").
-      if (SettingsService.instance.exploreStartsEngine) _analysisOn = true;
+      if (!_blindfold && SettingsService.instance.exploreStartsEngine) _analysisOn = true;
     });
     SoundService.instance.playForSan(entry.san);
     _afterPositionChanged();
@@ -569,7 +579,10 @@ class _GameScreenState extends State<GameScreen> {
   void _startAutoTimer() {
     _autoTimer?.cancel();
     final pace = SettingsService.instance.gameWatchSpeed.pace;
-    setState(() => _autoTimer = Timer.periodic(pace, _autoStep));
+    final delay = !_blindfold && _cursor >= 0 && _cursor < _history.length
+        ? SettingsService.instance.moveDelay(_history[_cursor].san, pace)
+        : pace;
+    setState(() => _autoTimer = Timer(delay, _autoStep));
   }
 
   /// Ekrandaki hız düğmesi: ayara yazıyor, izleme sürüyorsa hemen geçerli.
@@ -605,7 +618,7 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
-  void _autoStep(Timer timer) {
+  void _autoStep() {
     if (!mounted || _cursor >= _history.length - 1) {
       _stopAutoPlay();
       return;
@@ -616,7 +629,11 @@ class _GameScreenState extends State<GameScreen> {
     _goTo(_cursor + 1);
     // Son hamlede hemen duruyor: tuş bir tur beklemeden "Baştan izle"ye
     // dönsün.
-    if (_cursor >= _history.length - 1) _stopAutoPlay();
+    if (_cursor >= _history.length - 1) {
+      _stopAutoPlay();
+    } else {
+      _startAutoTimer();
+    }
   }
 
   /// İzlemeyi durdurur; [resumeEngine] ise izleme başlarken açık olan
@@ -657,6 +674,8 @@ class _GameScreenState extends State<GameScreen> {
     final done = Completer<void>();
     _watchDone = done;
     _toggleAutoPlay();
+    // Kayıt girişindeki bekleme yeterli. İlk hamleye bir tempo daha ekleme.
+    if (_autoPlaying) _autoStep();
     if (!_autoPlaying && !done.isCompleted) done.complete();
     return done.future;
   }
@@ -914,8 +933,10 @@ class _GameScreenState extends State<GameScreen> {
     // alt sınır hamleyi izlenebilir kılıyor; usta kademesi zaten daha
     // uzun düşündüğü için ona dokunmuyor.
     final thought = DateTime.now().difference(started);
-    if (thought < _minEngineThink) {
-      await Future<void>.delayed(_minEngineThink - thought);
+    final minimum = _history.isEmpty || _blindfold ? _minEngineThink :
+        SettingsService.instance.moveDelay(_history.last.san, _minEngineThink);
+    if (thought < minimum) {
+      await Future<void>.delayed(minimum - thought);
     }
     if (!mounted || token != _engineToken) return;
     setState(() => _thinking = false);
@@ -1016,6 +1037,32 @@ class _GameScreenState extends State<GameScreen> {
       tags: tags,
     );
   }
+
+  Future<void> _copyNames(String title) async {
+    await Clipboard.setData(ClipboardData(text: title));
+    if (mounted) AppDialogs.snack(context, t('studio.copied'));
+  }
+
+  void _toggleBlindfold() {
+    _stopAutoPlay();
+    if (_analysisOn) _setAnalysis(false);
+    setState(() {
+      _blindfold = !_blindfold;
+      _peeking = false;
+    });
+  }
+
+  Widget _peekButton() => Center(
+        child: Listener(
+          onPointerDown: (_) => setState(() => _peeking = true),
+          onPointerUp: (_) => setState(() => _peeking = false),
+          onPointerCancel: (_) => setState(() => _peeking = false),
+          child: Chip(
+            avatar: const Icon(Icons.visibility_outlined, size: 18),
+            label: Text(t('studio.peek')),
+          ),
+        ),
+      );
 
   Future<void> _copyPgn() async {
     await Clipboard.setData(ClipboardData(text: _buildPgn()));
@@ -1364,6 +1411,8 @@ class _GameScreenState extends State<GameScreen> {
     final finished =
         widget.mode == GameMode.versusEngine && _resultText != null;
 
+    final title = videoTitle(widget.whiteName ?? widget.pgnTags?['White'],
+        widget.blackName ?? widget.pgnTags?['Black']) ?? _pgnVideoTitle;
     final arrows = <BoardArrow>[];
     final best = _analysis?.bestMoveUci;
     // Motora karşı oyunda ok yalnızca senin sıranda çiziliyor: gösterilen
@@ -1371,7 +1420,7 @@ class _GameScreenState extends State<GameScreen> {
     // akıl verir. Analiz/PGN okuma kipinde iki taraf için de anlamlı.
     final arrowAllowed = !_engineAboutToMove;
     if (_analysisOn &&
-        arrowAllowed &&
+        !_blindfold && arrowAllowed &&
         SettingsService.instance.showEngineArrows &&
         best != null &&
         best.length >= 4) {
@@ -1430,11 +1479,23 @@ class _GameScreenState extends State<GameScreen> {
               ),
         actions: [
           IconButton(
+            tooltip: t(settings.cinematic ? 'studio.2d' : 'studio.3d'),
+            icon: Text(t(settings.cinematic ? 'studio.depth' : 'studio.flat'),
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: scheme.primary)),
+            onPressed: () => setState(() => settings.cinematic = !settings.cinematic),
+          ),
+          IconButton(
             tooltip: t('common.flipBoard'),
             icon: const Icon(Icons.swap_vert_rounded),
             onPressed: () => setState(() => _flipped = !_flipped),
           ),
-          IconButton(
+          if (_blindfold)
+            IconButton(
+              tooltip: t('studio.show'),
+              icon: const Icon(Icons.visibility_off_outlined),
+              onPressed: _toggleBlindfold,
+            )
+          else IconButton(
             tooltip: _analysisOn ? t('game.analysisOff') : t('game.analysisOn'),
             icon: Icon(
               Icons.insights_rounded,
@@ -1454,6 +1515,12 @@ class _GameScreenState extends State<GameScreen> {
               switch (value) {
                 case 'save':
                   _saveGame();
+                  break;
+                case 'blind':
+                  _toggleBlindfold();
+                  break;
+                case 'names':
+                  if (title != null) _copyNames(title);
                   break;
                 case 'pgn':
                   _copyPgn();
@@ -1513,6 +1580,15 @@ class _GameScreenState extends State<GameScreen> {
                   title: Text(t('game.saveToList')),
                 ),
               ),
+              if (title != null)
+                PopupMenuItem(
+                  value: 'names',
+                  child: ListTile(
+                    leading: const Icon(Icons.people_outline_rounded),
+                    title: Text(t('studio.copy')),
+                    subtitle: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
               PopupMenuItem(
                 value: 'pgn',
                 child: ListTile(
@@ -1525,6 +1601,13 @@ class _GameScreenState extends State<GameScreen> {
                 child: ListTile(
                   leading: const Icon(Icons.copy_rounded),
                   title: Text(t('common.copyFen')),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'blind',
+                child: ListTile(
+                  leading: Icon(_blindfold ? Icons.visibility : Icons.visibility_off),
+                  title: Text(t(_blindfold ? 'studio.show' : 'studio.blind')),
                 ),
               ),
               PopupMenuItem(
@@ -1763,7 +1846,7 @@ class _GameScreenState extends State<GameScreen> {
                     const SizedBox(width: _nameStripGap),
                     Expanded(
                       child:
-                          CapturedPieces(side: side, game: _game, size: 16),
+                          _hidden ? const SizedBox.shrink() : CapturedPieces(side: side, game: _game, size: 16),
                     ),
                   ],
                 );
@@ -1804,6 +1887,7 @@ class _GameScreenState extends State<GameScreen> {
               width: side,
               height: side,
               child: ChessBoardWidget(
+                hidePieces: _hidden,
                 game: _game,
                 flipped: _flipped,
                 // Kayıtlı oyunda hamle oynamak oyunu değiştirmez;
@@ -1859,7 +1943,7 @@ class _GameScreenState extends State<GameScreen> {
           // Motor şeridi için sabit yükseklik: aç/kapa tahtayı kaydırmaz.
           SizedBox(
             height: _engineStripHeightFor(context, null),
-            child: _analysisOn ? _engineLine(scheme) : null,
+            child: _blindfold && !_recordingLocked ? _peekButton() : _analysisOn ? _engineLine(scheme) : null,
           ),
           // Sonuç kartı ve deneme kartı aynı yerde (bkz. [_noticeSlot]).
           if (_resultText != null || _replayMode || _explore.isNotEmpty)
@@ -1995,7 +2079,7 @@ class _GameScreenState extends State<GameScreen> {
           Divider(height: 1, color: scheme.outlineVariant),
           SizedBox(
             height: _engineStripHeightFor(context, boardSide),
-            child: _analysisOn
+            child: _blindfold && !_recordingLocked ? _peekButton() : _analysisOn
                 ? _engineLine(scheme, boardSide: boardSide)
                 : null,
           ),
@@ -2254,6 +2338,32 @@ class _GameScreenState extends State<GameScreen> {
     AppDialogs.snack(context, t('board.saveResult.$result'));
   }
 
+  Future<void> _tryLine(SearchResult result) async {
+    final moves = MoveEntry.fromUciList(result.pvUci, startFen: _game.fen);
+    if (moves.isEmpty) return;
+    var token = _analysisToken;
+    final count = await chooseLineLength(context, _game, moves);
+    if (count == null) return;
+    for (var i = 0; i < count; i++) {
+      // Navigation, manual moves and turning analysis off invalidate this line.
+      if (!mounted ||
+          !_analysisOn ||
+          token != _analysisToken ||
+          !_replayMode ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      _exploreMove(moves[i].move);
+      token = _analysisToken;
+      if (i + 1 < count) {
+        await Future<void>.delayed(SettingsService.instance.moveDelay(
+          moves[i].san,
+          const Duration(milliseconds: 420),
+        ));
+      }
+    }
+  }
+
   Widget _engineLine(ColorScheme scheme, {double? boardSide}) {
     final analysis = _analysis;
     final score = _evalScoreCp;
@@ -2264,7 +2374,11 @@ class _GameScreenState extends State<GameScreen> {
     final text =
         analysis == null ? _formatScoreCp(score!) : _describeAnalysis(analysis);
 
-    return Container(
+    final canTry = _replayMode &&
+        analysis != null &&
+        analysis.pvUci.isNotEmpty &&
+        _game.moveFromUci(analysis.pvUci.first) != null;
+    final strip = Container(
       width: double.infinity,
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -2295,11 +2409,20 @@ class _GameScreenState extends State<GameScreen> {
               ),
             ),
           ),
+          if (canTry) Icon(Icons.playlist_play_rounded, color: scheme.primary),
         ],
       ),
     );
+    if (!canTry) return strip;
+    return Tooltip(
+      message: t('studio.line'),
+      child: InkWell(
+        key: const Key('try-engine-line'),
+        onTap: () => _tryLine(analysis),
+        child: strip,
+      ),
+    );
   }
-
 
   /// Motor şeridinin yüksekliği.
   ///

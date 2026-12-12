@@ -15,6 +15,7 @@ import '../services/engine/engine_service.dart';
 import '../services/settings_service.dart';
 import '../widgets/app_dialogs.dart';
 import '../widgets/app_logo.dart';
+import '../widgets/cinematic_board.dart';
 import 'board_editor_screen.dart';
 import 'game_screen.dart';
 import 'pgn_import_screen.dart';
@@ -78,7 +79,6 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 28),
               _primaryCard(
                 context,
-                icon: Icons.smart_toy_rounded,
                 title: t('home.playEngine'),
                 subtitle: t('home.playEngineSub'),
                 onTap: () => _startEngineGame(context),
@@ -107,6 +107,21 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 12),
               _card(
                 context,
+                icon: Icons.visibility_off_outlined,
+                title: t('studio.blind'),
+                subtitle: t('studio.blindSub'),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => GameScreen(
+                            title: t('studio.blind'),
+                            startBlindfold: true,
+                          )),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _card(
+                context,
                 icon: Icons.dashboard_customize_outlined,
                 title: t('home.setup'),
                 subtitle: t('home.setupSub'),
@@ -125,70 +140,63 @@ class HomeScreen extends StatelessWidget {
 
   Widget _primaryCard(
     BuildContext context, {
-    required IconData icon,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final ink = Color.lerp(const Color(0xFF0A101E), scheme.primary, .17)!;
     return Material(
-      color: Colors.transparent,
+      color: ink,
+      clipBehavior: Clip.antiAlias,
+      borderRadius: BorderRadius.circular(22),
       child: InkWell(
         mouseCursor: kClickable,
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [scheme.primary, scheme.primary.withValues(alpha: 0.72)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.22),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(icon, color: scheme.onPrimary, size: 24),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
+        child: Stack(
+          alignment: Alignment.centerLeft,
+          children: [
+            Positioned.fill(
+                child: IgnorePointer(
+                    child: CustomPaint(
+              painter: StudioCover(scheme.primary),
+            ))),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 10, 18),
+              child: FractionallySizedBox(
+                widthFactor: .63,
+                alignment: Alignment.centerLeft,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: scheme.onPrimary,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        color: scheme.onPrimary.withValues(alpha: 0.85),
-                        fontSize: 12.5,
-                      ),
+                    Text(title,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 21,
+                            height: 1.12,
+                            letterSpacing: -.45,
+                            fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 7),
+                    Text(subtitle,
+                        style: const TextStyle(
+                            color: Color(0xFFDFE5EA),
+                            fontSize: 12.5,
+                            height: 1.35)),
+                    const SizedBox(height: 14),
+                    const DecoratedBox(
+                      decoration: ShapeDecoration(
+                          color: Color(0xFFFFD790), shape: StadiumBorder()),
+                      child: Padding(
+                          padding:
+                              EdgeInsets.symmetric(horizontal: 15, vertical: 5),
+                          child: Icon(Icons.arrow_forward_rounded,
+                              color: Color(0xFF181F2E), size: 20)),
                     ),
                   ],
                 ),
               ),
-              Icon(
-                Icons.arrow_forward_rounded,
-                color: scheme.onPrimary.withValues(alpha: 0.85),
-                size: 20,
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -217,10 +225,10 @@ class HomeScreen extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
+                  color: scheme.primary.withValues(alpha: .11),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, size: 21, color: scheme.onSurfaceVariant),
+                child: Icon(icon, size: 22, color: scheme.primary),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -562,8 +570,8 @@ class HomeScreen extends StatelessWidget {
     if (start != true || !context.mounted) return;
     settings.engineLevel = levelIndex;
 
-    final resolvedColor = color ??
-        (random.nextBool() ? engine.Color.white : engine.Color.black);
+    final resolvedColor =
+        color ?? (random.nextBool() ? engine.Color.white : engine.Color.black);
 
     Navigator.push(
       context,

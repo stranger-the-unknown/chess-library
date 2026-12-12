@@ -24,6 +24,8 @@ object AppIcon {
     val looks = listOf(
         "yesil", "gece", "gok", "petrol", "mor",
         "bordo", "mercan", "altin", "kahve", "antrasit",
+        "zumrut", "safak", "kuzey",
+        "lavanta", "ates", "buz", "sakura", "safir", "orman", "bakir",
     )
 
     /**

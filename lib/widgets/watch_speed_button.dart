@@ -31,10 +31,16 @@ class WatchSpeedButton extends StatelessWidget {
       onSelected: onSelected,
       itemBuilder: (context) => [
         for (final speed in WatchSpeed.ordered)
-          CheckedPopupMenuItem<WatchSpeed>(
+          PopupMenuItem<WatchSpeed>(
             value: speed,
-            checked: speed == value,
-            child: Text(speed.label),
+            child: Semantics(
+              selected: speed == value,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(speed == value ? Icons.check_rounded : null),
+                const SizedBox(width: 12),
+                Text(speed.label),
+              ]),
+            ),
           ),
       ],
     );

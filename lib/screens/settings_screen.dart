@@ -17,6 +17,7 @@ import '../services/text_file_service.dart';
 import '../widgets/app_dialogs.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/look_picker.dart';
+import '../widgets/tone_picker.dart';
 import '../widgets/picker_panel.dart';
 import '../widgets/piece_widget.dart';
 import '../widgets/cursors.dart';
@@ -51,38 +52,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ListTile(
                   leading: const Icon(Icons.brightness_6_rounded),
                   title: Text(t('settings.theme')),
-                  subtitle: Text(switch (_settings.themeMode) {
-                    ThemeMode.dark => t('settings.themeDark'),
-                    ThemeMode.light => t('settings.themeLight'),
-                    ThemeMode.system => t('settings.themeSystem'),
-                  }),
-                  trailing: SegmentedButton<ThemeMode>(
-                    showSelectedIcon: false,
-                    // Sıkı düğmeler: dar telefonda alt yazı ("Sistemi
-                    // izle") iki satıra bölünüyordu.
-                    style: SegmentedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    segments: const [
-                      ButtonSegment(
-                        value: ThemeMode.light,
-                        icon: Icon(Icons.light_mode_rounded),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.dark,
-                        icon: Icon(Icons.dark_mode_rounded),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.system,
-                        icon: Icon(Icons.smartphone_rounded),
-                      ),
-                    ],
-                    selected: {_settings.themeMode},
-                    onSelectionChanged: (selection) =>
-                        _settings.themeMode = selection.first,
-                  ),
+                  subtitle: Text(t(_settings.tone.label)),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () async {
+                    final tone = await chooseTone(
+                        context, _settings.tone, _settings.appLook);
+                    if (tone != null) _settings.tone = tone;
+                  },
                 ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
                 // Renkler ve uygulamanın simgesi birlikte değişiyor.
@@ -182,6 +158,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onSelectionChanged: (value) =>
                           _settings.boardSize = value.first,
                     ),
+                  ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.view_in_ar_rounded),
+                  title: Text(t('studio.3d')),
+                  subtitle: Text(t('studio.3dSub')),
+                  value: _settings.cinematic,
+                  onChanged: (value) => _settings.cinematic = value,
+                ),
+                if (_settings.cinematic)
+                  SwitchListTile(
+                    secondary: const Icon(Icons.auto_awesome_rounded),
+                    title: Text(t('studio.duels')),
+                    subtitle: Text(t('studio.duelsSub')),
+                    value: _settings.duels,
+                    onChanged: _settings.animateMoves
+                        ? (value) => _settings.duels = value
+                        : null,
                   ),
                 SwitchListTile(
                   secondary: const Icon(Icons.tag_rounded),
@@ -314,9 +307,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               }),
                               style: TextStyle(color: scheme.error),
                             )
-                      : SettingsService.vibrationSupported
-                          ? Text(t('settings.soundSub'))
-                          : null,
+                          : SettingsService.vibrationSupported
+                              ? Text(t('settings.soundSub'))
+                              : null,
                   value: _settings.soundEnabled,
                   onChanged: (value) => _settings.soundEnabled = value,
                 ),
@@ -554,8 +547,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await AppDialogs.runWithProgress<void>(
         context,
         message: t('backup.applying'),
-        task: (report) => BackupService.instance
-            .apply(data, mode: mode, onProgress: report),
+        task: (report) =>
+            BackupService.instance.apply(data, mode: mode, onProgress: report),
       );
     } catch (error) {
       if (mounted) {
@@ -823,16 +816,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         border: Border.all(
                                           color:
                                               _settings.accentColorFor(name) ==
-                                                  color
-                                              ? Theme.of(
-                                                  context,
-                                                ).colorScheme.onSurface
-                                              : Colors.black26,
+                                                      color
+                                                  ? Theme.of(
+                                                      context,
+                                                    ).colorScheme.onSurface
+                                                  : Colors.black26,
                                           width:
                                               _settings.accentColorFor(name) ==
-                                                  color
-                                              ? 2
-                                              : 1,
+                                                      color
+                                                  ? 2
+                                                  : 1,
                                         ),
                                       ),
                                     ),

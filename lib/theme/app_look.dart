@@ -156,6 +156,116 @@ class AppLook {
     saturation: 0.03,
   );
 
+  static const zumrut = AppLook(
+    id: 'zumrut',
+    iconTop: Color(0xFF127864),
+    iconBottom: Color(0xFF052924),
+    knight: Color(0xFFFFE5A1),
+    accentDark: Color(0xFF6BDEB1),
+    accentLight: Color(0xFF11664A),
+    hue: 166,
+    saturation: 0.26,
+  );
+
+  static const safak = AppLook(
+    id: 'safak',
+    iconTop: Color(0xFF703754),
+    iconBottom: Color(0xFF341E47),
+    knight: Color(0xFFFFD0AB),
+    accentDark: Color(0xFFFFA987),
+    accentLight: Color(0xFF893750),
+    hue: 318,
+    saturation: 0.26,
+  );
+
+  static const kuzey = AppLook(
+    id: 'kuzey',
+    iconTop: Color(0xFF4142A6),
+    iconBottom: Color(0xFF0D243F),
+    knight: Color(0xFF83FFEC),
+    accentDark: Color(0xFF7BDBFA),
+    accentLight: Color(0xFF383F97),
+    hue: 239,
+    saturation: 0.26,
+  );
+
+  static const lavanta = AppLook(
+    id: 'lavanta',
+    iconTop: Color(0xFFE8DFFA),
+    iconBottom: Color(0xFFBCAAE5),
+    knight: Color(0xFF392459),
+    accentDark: Color(0xFFD7B9FF),
+    accentLight: Color(0xFF684490),
+    hue: 270,
+    saturation: 0.22,
+  );
+
+  static const ates = AppLook(
+    id: 'ates',
+    iconTop: Color(0xFFAD4426),
+    iconBottom: Color(0xFF421A17),
+    knight: Color(0xFFFFE593),
+    accentDark: Color(0xFFFFB768),
+    accentLight: Color(0xFF973515),
+    hue: 15,
+    saturation: 0.22,
+  );
+
+  static const buz = AppLook(
+    id: 'buz',
+    iconTop: Color(0xFFD9F5FF),
+    iconBottom: Color(0xFF8CC7DB),
+    knight: Color(0xFF183351),
+    accentDark: Color(0xFF9EDDFB),
+    accentLight: Color(0xFF245687),
+    hue: 207,
+    saturation: 0.22,
+  );
+
+  static const sakura = AppLook(
+    id: 'sakura',
+    iconTop: Color(0xFFFFD9E1),
+    iconBottom: Color(0xFFE998B1),
+    knight: Color(0xFF591230),
+    accentDark: Color(0xFFFFACCE),
+    accentLight: Color(0xFF962757),
+    hue: 342,
+    saturation: 0.22,
+  );
+
+  static const safir = AppLook(
+    id: 'safir',
+    iconTop: Color(0xFF2751C7),
+    iconBottom: Color(0xFF0B1656),
+    knight: Color(0xFFDFEEFF),
+    accentDark: Color(0xFF94B7FF),
+    accentLight: Color(0xFF223D94),
+    hue: 225,
+    saturation: 0.22,
+  );
+
+  static const orman = AppLook(
+    id: 'orman',
+    iconTop: Color(0xFF4E6837),
+    iconBottom: Color(0xFF11281F),
+    knight: Color(0xFFEEDFAA),
+    accentDark: Color(0xFFB6DA86),
+    accentLight: Color(0xFF415C21),
+    hue: 128,
+    saturation: 0.22,
+  );
+
+  static const bakir = AppLook(
+    id: 'bakir',
+    iconTop: Color(0xFF753A2F),
+    iconBottom: Color(0xFF281B27),
+    knight: Color(0xFFFFCD9F),
+    accentDark: Color(0xFFF6AC87),
+    accentLight: Color(0xFF853F28),
+    hue: 24,
+    saturation: 0.22,
+  );
+
   /// Seçme penceresindeki sırayla.
   static const List<AppLook> values = [
     yesil,
@@ -168,6 +278,16 @@ class AppLook {
     altin,
     kahve,
     antrasit,
+    zumrut,
+    safak,
+    kuzey,
+    lavanta,
+    ates,
+    buz,
+    sakura,
+    safir,
+    orman,
+    bakir,
   ];
 
   /// Ayardaki addan görünüm; bilinmeyen ad (eski ya da elle düzenlenmiş

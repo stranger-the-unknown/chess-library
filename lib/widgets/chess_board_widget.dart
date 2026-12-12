@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import 'piece_widget.dart';
 import 'cursors.dart';
 import 'board_background.dart';
+import 'cinematic_board.dart';
 
 /// Tahtaya çizilen ok (motor ipucu, çözüm gösterimi).
 class BoardArrow {
@@ -65,6 +66,9 @@ class ChessBoardWidget extends StatefulWidget {
   /// kapatılıyor.
   final bool animateLastMove;
 
+  /// Blindfold practice hides occupancy as well as engine and legality hints.
+  final bool hidePieces;
+
   const ChessBoardWidget({
     super.key,
     required this.game,
@@ -75,6 +79,7 @@ class ChessBoardWidget extends StatefulWidget {
     this.onMove,
     this.arrows = const [],
     this.squareTints = const {},
+    this.hidePieces = false,
     this.animateLastMove = true,
   });
 
@@ -129,12 +134,25 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
   /// uçarken kayboluyordu.
   int _animationRun = 0;
   engine.Piece? _animatingPiece;
+  engine.Piece? _captured;
+  engine.Piece? _attacker;
+  bool _duel = false;
+  late List<engine.Piece?> _previousBoard;
+
+  @override
+  void initState() {
+    super.initState();
+    _previousBoard = List.of(widget.game.board);
+  }
 
   @override
   void didUpdateWidget(covariant ChessBoardWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final before = _previousBoard;
+    _previousBoard = List.of(widget.game.board);
 
-    if (!identical(oldWidget.game, widget.game)) {
+    if (!identical(oldWidget.game, widget.game) ||
+        oldWidget.hidePieces != widget.hidePieces) {
       _selected = null;
       _legalFromSelected = const [];
       // Sürükleme yarıda kalmışsa taş parmağın altında asılı kalıyordu.
@@ -152,13 +170,28 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
 
     final previous = oldWidget.lastMove;
     final current = widget.lastMove;
-    if (widget.animateLastMove &&
+    if (!widget.hidePieces &&
+        widget.animateLastMove &&
         SettingsService.instance.animateMoves &&
         current != null &&
         current.uci != previous?.uci) {
       final piece = widget.game.pieceAt(current.to);
       if (piece != null) {
         final run = ++_animationRun;
+        final settings = SettingsService.instance;
+        _attacker = before[current.from.index] ?? piece;
+        _captured = before[current.to.index];
+        // En passant leaves the target square empty.
+        if (_attacker!.type == engine.PieceType.pawn &&
+            current.to.col != current.from.col) {
+          _captured ??= before[current.from.row * 8 + current.to.col];
+        }
+        _duel = settings.playDuels &&
+            _captured != null &&
+            _captured!.color != piece.color;
+        _animation.duration = _duel
+            ? SettingsService.duelTime
+            : Duration(milliseconds: settings.cinematic ? 340 : 170);
         _animatingMove = current;
         _animatingPiece = piece;
         _animation.forward(from: 0).whenComplete(() {
@@ -198,7 +231,16 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
   }
 
   engine.Position? _positionAt(Offset local, double square) {
-    if (square <= 0) return null;
+    if (square <= 0 ||
+        (_duel &&
+            _animation.isAnimating &&
+            SettingsService.instance.cinematic &&
+            !widget.hidePieces)) {
+      return null;
+    }
+    if (SettingsService.instance.cinematic) {
+      local = BoardCamera(square * 8).unproject(local);
+    }
     int col = (local.dx / square).floor();
     int row = (local.dy / square).floor();
     if (row < 0 || row > 7 || col < 0 || col > 7) return null;
@@ -244,7 +286,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
 
     final candidates = _legalFromSelected.where((m) => m.to == target).toList();
     if (candidates.isEmpty) {
-      if (_isOwnPiece(target)) {
+      if (!widget.hidePieces && _isOwnPiece(target)) {
         // Başka bir kendi taşına geçiş; kural dışı bir deneme değil.
         _select(target);
       } else {
@@ -284,6 +326,12 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     final position = _positionAt(details.localPosition, square);
     if (position == null) return;
 
+    if (widget.hidePieces && _selected == null) {
+      // Even an empty square can be selected. Do not leak occupancy or
+      // legal destinations before a complete move is attempted.
+      _select(position);
+      return;
+    }
     if (_selected == null) {
       // Seçim yokken herhangi bir kareye dokunmak bir hamle denemesi
       // değildir; uyarı sesi çalmaz.
@@ -361,7 +409,9 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     _lastPointer = details.localPosition;
     if (!_canPlay) return;
     final position = _positionAt(details.localPosition, square);
-    if (position == null || !_isOwnPiece(position)) return;
+    if (position == null || (!widget.hidePieces && !_isOwnPiece(position))) {
+      return;
+    }
     setState(() {
       _dragFrom = position;
       _dragPosition = details.localPosition;
@@ -469,6 +519,13 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: SettingsService.instance,
+      builder: (context, _) => _buildBoard(context),
+    );
+  }
+
+  Widget _buildBoard(BuildContext context) {
     final settings = SettingsService.instance;
     final scheme = Theme.of(context).colorScheme;
 
@@ -506,48 +563,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
                 child: SizedBox(
                   width: size,
                   height: size,
-                  child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    _buildBoardBackground(settings, size),
-                    ..._buildHighlights(square, scheme),
-                    if (settings.showCoordinates)
-                      _buildCoordinates(square, scheme, settings),
-                    ..._buildPieces(square),
-                    if (settings.showLegalMoves) ..._buildLegalHints(square),
-                    if (widget.arrows.isNotEmpty)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: CustomPaint(
-                            painter: _ArrowPainter(
-                              arrows: widget.arrows,
-                              flipped: widget.flipped,
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (_animatingMove != null) _buildAnimatedPiece(square),
-                    if (_dragFrom != null && _dragPosition != null)
-                      _buildDraggedPiece(square),
-                    if (_marked.isNotEmpty ||
-                        _userArrows.isNotEmpty ||
-                        _markFrom != null)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: CustomPaint(
-                            painter: _MarkPainter(
-                              squares: _marked,
-                              arrows: _pendingArrows,
-                              flipped: widget.flipped,
-                              color: Color(
-                                BoardAssets.markColor(settings.boardTheme),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                  ),
+                  child: _scene(settings, size, square, scheme),
                 ),
               ),
             ),
@@ -555,6 +571,79 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
         },
       ),
     );
+  }
+
+  Widget _scene(SettingsService settings, double size, double square,
+      ColorScheme scheme) {
+    final depth = settings.cinematic;
+    final camera = BoardCamera(size);
+    final visible = !widget.hidePieces;
+    final surface =
+        Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
+      _buildBoardBackground(settings, size),
+      if (depth)
+        const DecoratedBox(
+            decoration: BoxDecoration(
+          gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0x48FFEBC1),
+                Color(0x06000000),
+                Color(0x36101D33)
+              ]),
+        )),
+      ..._buildHighlights(square, scheme),
+      if (settings.showCoordinates) _buildCoordinates(square, scheme, settings),
+      if (visible && !depth) ..._buildPieces(square),
+    ]);
+    final overlays =
+        Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
+      if (visible && settings.showLegalMoves) ..._buildLegalHints(square),
+      if (visible && widget.arrows.isNotEmpty)
+        CustomPaint(
+            painter:
+                _ArrowPainter(arrows: widget.arrows, flipped: widget.flipped)),
+      if (!depth && visible && _animatingMove != null)
+        _buildAnimatedPiece(square),
+      if (!depth && visible && _dragFrom != null && _dragPosition != null)
+        _buildDraggedPiece(square),
+      if (_marked.isNotEmpty || _userArrows.isNotEmpty || _markFrom != null)
+        CustomPaint(
+            painter: _MarkPainter(
+          squares: _marked,
+          arrows: _pendingArrows,
+          flipped: widget.flipped,
+          color: Color(BoardAssets.markColor(settings.boardTheme)),
+        )),
+    ]);
+    return IgnorePointer(
+        child: Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
+      if (depth) const CustomPaint(painter: BoardPlinth()),
+      depth ? camera.surface(surface) : surface,
+      if (depth && visible)
+        RepaintBoundary(
+            child: CustomPaint(
+                painter: SculptedArmy(
+          game: widget.game,
+          flipped: widget.flipped,
+          motion: _animation,
+          move: _animatingMove,
+          dragFrom: _dragFrom,
+          pointer: _dragPosition,
+          captured: _captured,
+          duel: _duel,
+        ))),
+      depth ? camera.surface(overlays) : overlays,
+      if (depth && visible && _duel && _animatingMove != null)
+        RepaintBoundary(
+            child: CustomPaint(
+                painter: Encounter(
+          attacker: _attacker!,
+          defender: _captured!,
+          motion: _animation,
+        ))),
+    ]));
   }
 
   /// Çizilecek oklar: bitmişler ve sürüklenmekte olan.
@@ -591,12 +680,14 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     }
 
     final last = widget.lastMove;
-    if (last != null && SettingsService.instance.highlightLastMove) {
+    if (!widget.hidePieces &&
+        last != null &&
+        SettingsService.instance.highlightLastMove) {
       add(last.from, scheme.lastMove);
       add(last.to, scheme.lastMove);
     }
 
-    if (widget.game.isCheck) {
+    if (!widget.hidePieces && widget.game.isCheck) {
       for (int i = 0; i < 64; i++) {
         final piece = widget.game.board[i];
         if (piece != null &&
@@ -658,6 +749,21 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     // böylece hangi tahta seçilirse seçilsin okunur kalır.
     TextStyle styleFor(bool onLightSquare) => TextStyle(
           fontSize: square * 0.20,
+          shadows: BoardAssets.outlineCoordinates(settings.boardTheme)
+              ? [
+                  for (final d in const [
+                    Offset(0.75, 0),
+                    Offset(-0.75, 0),
+                    Offset(0, 0.75),
+                    Offset(0, -0.75)
+                  ])
+                    Shadow(
+                        offset: d,
+                        color: onLightSquare || settings.boardTheme == 'ivory'
+                            ? Colors.white70
+                            : Colors.black87)
+                ]
+              : null,
           fontWeight: FontWeight.w700,
           color: Color(
             BoardAssets.coordinateColor(

@@ -29,7 +29,7 @@ class RecordingSession {
   RecordingSession._();
 
   static const Duration settle = Duration(milliseconds: 600);
-  static const Duration lead = Duration(seconds: 1);
+  static const Duration lead = Duration(milliseconds: 400);
   static const Duration tail = Duration(seconds: 2);
 
   /// Bir kayıt sürüyor mu? (Aynı anda ikincisi başlamasın.)
