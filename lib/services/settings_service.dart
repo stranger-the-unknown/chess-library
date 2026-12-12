@@ -75,6 +75,7 @@ class SettingsService extends ChangeNotifier {
   String _boardTheme = _defaultBoardTheme;
   bool _cinematic = false;
   bool _duels = true;
+  bool _soldiers = true;
   bool _showCoordinates = true;
 
   /// Tahta boyutu seçeneği (0 küçük, 1 orta, 2 büyük). Yalnızca iki
@@ -153,10 +154,11 @@ class SettingsService extends ChangeNotifier {
   String get pieceSet => _pieceSet;
   String get boardTheme => _boardTheme;
   bool get cinematic => _cinematic;
+  bool get soldiers => _soldiers;
   bool get duels => _duels;
   bool get playDuels => _cinematic && _duels && _animateMoves;
 
-  static const duelTime = Duration(milliseconds: 1680);
+  static const duelTime = Duration(milliseconds: 1920);
 
   Duration moveDelay(String san, Duration pace) =>
       playDuels && san.contains('x') && pace < duelTime
@@ -241,6 +243,7 @@ class SettingsService extends ChangeNotifier {
         storedBoard != null && BoardAssets.boards.contains(storedBoard)
             ? storedBoard
             : _defaultBoardTheme;
+    _soldiers = _bool(prefs, 'soldiers') ?? true;
     _duels = _bool(prefs, 'duels') ?? true;
     _cinematic = _bool(prefs, 'cinematic') ?? false;
     _showCoordinates = _bool(prefs, 'showCoordinates') ?? true;
@@ -397,6 +400,12 @@ class SettingsService extends ChangeNotifier {
   set boardTheme(String value) {
     _boardTheme = value;
     _set('boardTheme', value);
+    notifyListeners();
+  }
+
+  set soldiers(bool value) {
+    _soldiers = value;
+    _set('soldiers', value);
     notifyListeners();
   }
 

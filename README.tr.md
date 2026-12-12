@@ -535,8 +535,11 @@ silmeden önce yedek al.
 ## Tahta ve çalışma
 
 - Oyun ekranının üstündeki **2B / 3B** düğmesi görünümü değiştirir.
-  Sinematik tahta sabit perspektif, özel taşlar ve isteğe bağlı düellolar
-  kullanır. Açılış, bulmaca ve ekran kaydı da aynı seçimi izler.
+  **Sinematik 3B tahta** açıkken piyadeler yürür, süvariler at sürer.
+  Klasik 3B taşlara dönmek için ayarlarda **Canlı ordu** seçeneğini kapat.
+  **Taş alma düelloları** her taş için farklı bir sahne gösterir. Bu seçeneği
+  kapatırsan yürüyüşler devam eder. Hamle animasyonlarını kapatırsan ikisi
+  de durur. Açılış, bulmaca ve ekran kaydı aynı ayarları kullanır.
 - **Körleme satranç** ile boş tahtada iki tarafa da hamle yapabilirsin.
   Konumu kontrol etmek için göz düğmesini basılı tut. Oyun menüsünden
   motora karşı oynarken de taşları gizleyebilirsin.

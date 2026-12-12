@@ -168,6 +168,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 if (_settings.cinematic)
                   SwitchListTile(
+                    secondary: const Icon(Icons.shield_rounded),
+                    title: Text(t('studio.soldiers')),
+                    subtitle: Text(t('studio.soldiersSub')),
+                    value: _settings.soldiers,
+                    onChanged: (value) => _settings.soldiers = value,
+                  ),
+                if (_settings.cinematic)
+                  SwitchListTile(
                     secondary: const Icon(Icons.auto_awesome_rounded),
                     title: Text(t('studio.duels')),
                     subtitle: Text(t('studio.duelsSub')),

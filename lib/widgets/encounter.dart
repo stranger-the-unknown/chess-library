@@ -148,15 +148,29 @@ class Encounter extends CustomPainter {
   void paint(Canvas c, Size size) {
     final t = motion.value;
     double phase(double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0);
-    final fade = phase(.075, .19) * (1 - phase(.78, .935));
+    double pulse(double a, double b) => math.sin(math.pi * phase(a, b));
+    final fade = phase(.045, .14) * (1 - phase(.84, .96));
     if (fade == 0) return;
-    final advance = Curves.easeOutCubic.transform(phase(.18, .40));
-    final block = math.sin(math.pi * phase(.29, .52));
-    final impact = phase(.53, .78);
-    final rush = Curves.easeInOut.transform(phase(.42, .55));
-    final strike = math.sin(math.pi * phase(.40, .72));
-    final surge = math.sin(math.pi * phase(.16, .83));
+    final type = attacker.type;
+    final mount = type == engine.PieceType.knight;
+    final tower = type == engine.PieceType.rook;
+    final mage = type == engine.PieceType.bishop;
+    final queen = type == engine.PieceType.queen;
+    final king = type == engine.PieceType.king;
+    final ranged = mage || queen || king;
     final colour = attacker.color == engine.Color.white ? sun : moon;
+    final march = phase(.08, .33);
+    final marchWeight = math.min(1.0, math.sin(march * math.pi) * 3);
+    final step = marchWeight * math.sin(march * 4 * math.pi);
+    final passing = marchWeight * math.cos(march * 4 * math.pi);
+    final brace = pulse(.25, .465);
+    final swing = pulse(.39, .665);
+    final charge = Curves.easeInOut.transform(phase(.37, .55));
+    final hit = phase(.55, .87);
+    final recoil = Curves.easeOut.transform(phase(.56, .76));
+    final win = pulse(.68, .94);
+    final stamp = pulse(.55, .65);
+    final shake = math.sin(phase(.55, .67) * math.pi * 4) * pulse(.55, .67);
     c.save();
     c.scale(size.width / 400);
     c.clipRRect(RRect.fromRectAndRadius(_stage, const Radius.circular(14)));
@@ -164,368 +178,349 @@ class Encounter extends CustomPainter {
       c.saveLayer(
           _stage, Paint()..color = Colors.white.withValues(alpha: fade));
     }
-    c.translate(200, 230);
-    c.scale(1 + .055 * surge);
-    c.translate(-200, -230);
+    // Push into the clash, then pan back to the victor.
+    final focus = pulse(.13, .94);
+    c.translate(200 + shake * 3, 215 + shake * (tower ? 9 : 3));
+    c.scale(1 + .105 * focus);
+    c.translate(-200 - 11 * charge + 29 * recoil, -215);
     c.drawPicture(_backdrop ??= _landscape());
-    final magic = attacker.type == engine.PieceType.queen ||
-        attacker.type == engine.PieceType.bishop;
-    final leap = attacker.type == engine.PieceType.knight;
-    final x = 48 + advance * 66 - 14 * block + (magic ? 6 : 36) * rush;
-    final y = 311 - (leap ? 53 : 9) * strike;
-    final right = Offset(
-        295 - 21 * block + impact * 49, 311 - 39 * math.sin(impact * math.pi));
-    final left = Offset(x, y);
-    final target = Offset(217 + 44 * rush, 231 - 10 * strike);
-    for (final p in [left, right]) {
+
+    final advance = Curves.easeOut.transform(march);
+    final x = 44 +
+        advance * (ranged ? 61 : 75) -
+        brace * 16 +
+        charge *
+            (ranged
+                ? 13
+                : mount
+                    ? 54
+                    : tower
+                        ? 104
+                        : 68) +
+        recoil *
+            (mount
+                ? 63
+                : tower
+                    ? -32
+                    : ranged
+                        ? 17
+                        : -44);
+    final jump = tower
+        ? pulse(.36, .55) * 95
+        : mount
+            ? pulse(.385, .66) * 52
+            : queen
+                ? 36 * pulse(.3, .87)
+                : 0.0;
+    final left = Offset(x, 315 - jump);
+    final counter = pulse(.18, .435);
+    final approach = 302 - 18 * advance - counter * (ranged ? 54 : 43);
+    final right = Offset(approach, 315);
+    final shock = phase(.455, .56);
+    final spell = phase(.419, .55);
+    final target = Offset(approach, tower ? 301 : 224);
+    void shadow(double x, double factor) {
+      if (factor <= 0) return;
       c.drawOval(
-          Rect.fromCenter(center: Offset(p.dx, 313), width: 105, height: 21),
+          Rect.fromCenter(
+              center: Offset(x, 317), width: 128 * factor, height: 22 * factor),
           Paint()..color = Colors.black45);
     }
-    if (impact < 1) {
-      _champion(c, defender, right, -1, block, impact, t);
+
+    shadow(x, 1 - jump * .006);
+    shadow(approach, 1 - hit);
+
+    if (hit == 0) {
+      c.save();
+      c.translate(right.dx, right.dy);
+      c.scale(-.89, .89);
+      _Soldier(c, defender).paint(
+          step: step,
+          passing: passing,
+          action: counter,
+          lean: counter * .21 - shock * .12,
+          guard: phase(.31, .46),
+          shock: shock,
+          wind: 12 * counter);
+      c.restore();
+      if (shock > .1) _surprise(c, right + const Offset(-21, -205), shock);
+    } else {
+      _reaction(c, right, hit, colour);
     }
-    _champion(c, attacker, left, 1, strike, 0, t);
-    if (block > 0) {
-      // The defender raises a ward before the counterattack.
-      final centre = right - const Offset(61, 78);
-      glow(c, centre, 52, moon.withValues(alpha: .45 * block));
-      c.drawArc(
-          Rect.fromCenter(center: centre, width: 63, height: 103),
-          1.78,
-          2.74,
-          false,
-          Paint()
-            ..color = frost.withValues(alpha: block)
-            ..strokeWidth = 3
-            ..style = PaintingStyle.stroke);
-    }
-    final spell = phase(.39, .55);
-    if (spell > 0 && impact < .45) {
-      final start = left + const Offset(45, -85);
-      final p = Offset.lerp(start, target, spell)!;
-      final count = switch (attacker.type) {
-        engine.PieceType.queen => 5,
-        engine.PieceType.bishop => 3,
-        engine.PieceType.rook => 2,
-        _ => 1,
-      };
-      for (int i = 0; i < count; i++) {
-        final arc = Path()
-          ..moveTo(start.dx, start.dy)
-          ..quadraticBezierTo(p.dx - 30,
-              magic ? p.dy - 94 + i * 38 : p.dy + 66 - i * 63, p.dx, p.dy);
-        for (final w in [10.0, 2.4]) {
-          c.drawPath(
-              arc,
-              Paint()
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = w
-                ..color = w > 3 ? colour.withValues(alpha: .36) : frost
-                ..strokeCap = StrokeCap.round);
-        }
+
+    if (mount && t > .36 && t < .75) {
+      for (int i = 0; i < 8; i++) {
+        final u = (phase(.36, .75) * 2 + i / 8) % 1;
+        c.drawCircle(Offset(x - 46 - 91 * u, 314 - 29 * u * u), 5 + 11 * u,
+            Paint()..color = sun.withValues(alpha: .38 * (1 - u)));
       }
-      glow(c, p, 28, colour);
     }
-    if (impact > 0 && impact < 1) {
-      final strength = 1 - impact;
-      glow(c, target, 110 * strength, colour);
-      for (int i = 0; i < 40; i++) {
-        final unit = Offset.fromDirection(2 * math.pi * i / 40);
-        final pos = target +
-            unit * ((i % 7 * 18 + 38) * impact) +
-            Offset(0, 68 * impact * impact);
-        c.drawLine(
-            pos,
-            pos + unit * (11 * strength),
-            Paint()
-              ..strokeWidth = i % 3 + 1.0
-              ..color = (i.isEven ? colour : frost).withValues(alpha: strength)
-              ..strokeCap = StrokeCap.round);
-      }
-      c.drawCircle(
-          target,
-          impact * 90,
+    if (tower && hit > 0 && hit < .65) {
+      c.drawOval(
+          Rect.fromCenter(
+              center: Offset(x, 313), width: 600 * hit, height: 132 * hit),
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 4 * strength
-            ..color = colour.withValues(alpha: strength));
+            ..strokeWidth = 6
+            ..color = sun.withValues(alpha: .65 - hit));
+    }
+    final sprint = mount ? math.sin(phase(.36, .79) * 6 * math.pi) : 0.0;
+    c.save();
+    c.translate(left.dx, left.dy);
+    c.scale(.9);
+    _Soldier(c, attacker).paint(
+        step: step + sprint,
+        passing: passing,
+        lean: -.15 * brace +
+            (tower
+                    ? .08
+                    : king
+                        ? .29
+                        : .19) *
+                swing,
+        action: swing,
+        guard: brace,
+        wind: 10 * march + 12 * swing,
+        duck: (tower ? 1 : .58) * brace + stamp * (tower ? 1 : .3),
+        crownLift: king ? pulse(.48, .74) : 0,
+        cheer: win);
+    c.restore();
+    if (ranged && spell > 0 && hit < .29) {
+      final origin = left + Offset(king ? 74 : 100, king ? -141 : -98);
+      _spell(c, origin, target, spell, colour, 1 - hit / .29);
+    }
+    if (hit > 0 && hit < .64) _burst(c, target, hit / .64, colour);
+    if (win > 0) {
+      for (int i = 0; i < 3; i++) {
+        _star(
+            c,
+            left + Offset(-56 + 55.0 * i, -196 - 22 * win - (i == 1 ? 20 : 0)),
+            win * (i == 1 ? 12 : 8),
+            sun);
+      }
     }
     if (fade < 1) c.restore();
     c.restore();
   }
 
-  void _champion(Canvas c, engine.Piece piece, Offset foot, double direction,
-      double action, double recoil, double t) {
-    final white = piece.color == engine.Color.white;
-    final bright = white ? sun : moon;
-    final base = white ? const Color(0xFF842D35) : const Color(0xFF192557);
-    final king = piece.type == engine.PieceType.king;
-    final queen = piece.type == engine.PieceType.queen;
-    final pawn = piece.type == engine.PieceType.pawn;
-    final knight = piece.type == engine.PieceType.knight;
-    final bishop = piece.type == engine.PieceType.bishop;
-    final rook = piece.type == engine.PieceType.rook;
-    final scale = (pawn
-            ? .88
-            : king
-                ? 1.07
-                : 1.0) *
-        (1 - recoil * recoil);
-    if (scale < .01) return;
+  void _reaction(Canvas c, Offset base, double u, Color colour) {
+    final role = attacker.type;
+    final launch = Curves.easeOut.transform(u);
+    final arc = 4 * u * (1 - u);
+    final gone = Curves.easeIn.transform(((u - .7) / .3).clamp(0.0, 1.0));
+    if (gone >= 1) return;
+    if (role == engine.PieceType.bishop) {
+      _frog(c, base, u);
+      return;
+    }
+    final (dx, dy, rotation, sx, sy) = switch (role) {
+      engine.PieceType.rook => (
+          30 * launch,
+          0.0,
+          0.0,
+          1 + .25 * launch,
+          1 - .89 * Curves.easeOut.transform(math.min(1, u * 5))
+        ),
+      engine.PieceType.knight => (120 * u, -111 * arc, 4.6 * u, 1.0, 1.0),
+      engine.PieceType.queen => (
+          13 * math.sin(u * 7),
+          -166 * launch,
+          -.16 * math.sin(u * 11),
+          1 - .53 * launch,
+          1 - .53 * launch
+        ),
+      engine.PieceType.king => (
+          150 * u,
+          -18 * math.sin(u * 11).abs(),
+          .48 * launch,
+          1.0,
+          1.0
+        ),
+      _ => (54 * launch, -56 * arc, 1.42 * launch, 1.0, 1.0),
+    };
+    final foot = base + Offset(dx, dy);
+    final scale = .89 * (1 - gone);
+    final centre = foot - Offset(0, sy * scale * 97);
     c.save();
-    c.translate(foot.dx, foot.dy);
-    c.scale(direction * scale, scale);
-    c.rotate(action * .13 - recoil * .55);
-    final art = _Sculptor(c, white);
-    final metal = Paint()
-      ..shader =
-          ui.Gradient.linear(const Offset(-35, -12), const Offset(32, -16), [
-        art.deep,
-        art.shine,
-        white ? const Color(0xFFCEAA75) : const Color(0xFF385074),
-        art.deep,
-        art.shine
-      ], [
-        0,
-        .28,
-        .62,
-        .91,
-        1
-      ]);
-    final wind = math.sin(t * math.pi * 5) * 7;
-    final cape = Path()
-      ..moveTo(5, -116)
-      ..quadraticBezierTo(-39, -121, -45 - wind, -71)
-      ..lineTo(-68 - wind - 19 * action, -9)
-      ..quadraticBezierTo(-34, -21, 0, -5)
-      ..close();
-    c.drawPath(
-        cape,
-        Paint()
-          ..shader = ui.Gradient.linear(
-              const Offset(-63, 0), const Offset(0, 0), [
-            base,
-            Color.lerp(base, Colors.white, .18)!,
-            const Color(0xFF110F25)
-          ], [
-            0,
-            .32,
-            1
-          ]));
-    c.drawPath(
-        cape,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5
-          ..color = bright);
-    void joint(Offset p, double r) {
-      art.ball(p, r);
+    c.translate(centre.dx, centre.dy);
+    c.rotate(rotation);
+    c.scale(-scale * sx, scale * sy);
+    c.translate(0, 97);
+    _Soldier(c, defender).paint(
+        shock: 1,
+        step: math.sin(u * math.pi * 6),
+        wind: 19,
+        guard: 1,
+        crownLift: arc);
+    c.restore();
+    if (role == engine.PieceType.queen) {
+      final r = (108 * sy + 12) * scale;
+      final bubble = Rect.fromCircle(center: centre, radius: r);
       c.drawCircle(
-          p,
+          centre,
+          r,
+          Paint()
+            ..shader = ui.Gradient.radial(centre, r, [
+              Colors.transparent,
+              const Color(0x303FD5FF),
+              const Color(0xA2FF9CFF)
+            ], const [
+              0,
+              .76,
+              1
+            ]));
+      c.drawCircle(
+          centre,
           r,
           Paint()
             ..style = PaintingStyle.stroke
-            ..color = bright
-            ..strokeWidth = 1.2);
+            ..strokeWidth = 2
+            ..color = frost);
+      c.drawArc(
+          bubble.deflate(r * .1),
+          3.69,
+          .68,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = 5
+            ..color = frost);
+    } else if (role == engine.PieceType.rook || role == engine.PieceType.pawn) {
+      for (int i = 0; i < 4; i++) {
+        final a = i * math.pi * .5 + u * 7;
+        _star(c, centre + Offset(43 * math.cos(a), -48 + 10 * math.sin(a)),
+            (1 - gone) * 10, colour);
+      }
+    }
+  }
+
+  // The bishop's spell leaves a puzzled little frog hopping out of the arena.
+  void _frog(Canvas c, Offset at, double u) {
+    final hop = math.sin(u * math.pi * 2).abs();
+    final x = at.dx + 165 * u * u;
+    final y = at.dy - 57 * hop;
+    c.save();
+    c.translate(x, y);
+    c.scale(1.0, .78 + .22 * hop);
+    void oval(double x, double y, double w, double h, Color colour) {
+      final box = Rect.fromCenter(center: Offset(x, y), width: w, height: h);
+      c.drawOval(box.inflate(2), Paint()..color = _Soldier.ink);
+      c.drawOval(box, Paint()..color = colour);
     }
 
-    void limb(Offset a, Offset b, double w) {
-      c.drawLine(
-          a,
-          b,
-          Paint()
-            ..strokeWidth = w + 3
-            ..strokeCap = StrokeCap.round
-            ..color = art.deep);
-      c.drawLine(
-          a,
-          b,
-          Paint()
-            ..strokeWidth = w
-            ..strokeCap = StrokeCap.round
-            ..color = Color.lerp(art.shine, art.deep, .42)!);
-      c.drawLine(
-          a - const Offset(3, 0),
-          b - const Offset(3, 0),
-          Paint()
-            ..strokeWidth = w * .18
-            ..color = art.shine);
+    const green = Color(0xFF6CD16B);
+    for (final s in [-1.0, 1.0]) {
+      oval(23 * s, -9, 31, 17, green);
     }
+    oval(0, -24, 52, 47, green);
+    oval(0, -19, 34, 29, const Color(0xFFF7F6A1));
+    oval(0, -48, 72, 42, green);
+    for (final s in [-1.0, 1.0]) {
+      oval(s * 20, -64, 24, 28, Colors.white);
+      oval(s * 20 - 3, -64, 9, 14, _Soldier.ink);
+    }
+    oval(0, -42, 9, 8, _Soldier.ink);
+    c.restore();
+    if (u < .4) {
+      for (int i = 0; i < 9; i++) {
+        final p = at + Offset(0, -65) + Offset.fromDirection(i * .7, u * 171);
+        c.drawCircle(p, 36 * (1 - u / .4), Paint()..color = frost);
+      }
+    }
+  }
 
-    for (final side in [-1.0, 1.0]) {
-      final knee = Offset(side * 19 + 8, -32);
-      final ankle = Offset(side * (23 + action * 13), -8);
-      limb(Offset(side * 11, -58), knee, 18);
-      limb(knee, ankle, 16);
-      joint(knee, 10);
-      c.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(ankle.dx - 11, -14, 28, 15),
-              const Radius.circular(5)),
-          metal);
-    }
-    c.save();
-    c.translate(0, -43);
-    c.scale(94, 87);
-    art.lathe(const [
-      (0, .31),
-      (.27, .22),
-      (.38, .27),
-      (.77, .365),
-      (.88, .2),
-      (.90, .0)
-    ]);
-    art.lathe(const [(.22, .25), (.29, .24)], brass: true);
-    c.restore();
-    c.drawPath(
-        Path()
-          ..moveTo(-24, -98)
-          ..lineTo(9, -75)
-          ..lineTo(29, -98)
-          ..lineTo(8, -88)
-          ..close(),
-        Paint()..color = bright);
-    joint(const Offset(3, -89), 7);
-    final hand = Offset(49 + 20 * action, -74 - 17 * action);
-    final elbow = Offset(32 + action * 7, -65 - 8 * action);
-    limb(const Offset(24, -94), elbow, 16);
-    limb(elbow, hand, 15);
-    joint(elbow, 10);
-    joint(hand, 12);
-    joint(const Offset(25, -102), 17);
-    c.save();
-    c.translate(4, -136 + 3 * math.sin(t * 12));
-    c.rotate(-.09 + action * .11);
-    if (pawn || knight) {
-      c.drawPath(
-          Path()
-            ..moveTo(5, -21)
-            ..quadraticBezierTo(-18, -65, -54, -22 + wind)
-            ..quadraticBezierTo(-20, -33, -8, -14)
-            ..close(),
-          Paint()..color = bright);
-    }
-    c.drawRRect(
-        RRect.fromRectAndRadius(const Rect.fromLTRB(-25, -28, 26, 25),
-            Radius.circular(rook ? 5 : 22)),
-        metal);
-    c.drawPath(
-        Path()
-          ..moveTo(-13, -9)
-          ..lineTo(28, -12)
-          ..lineTo(24, 6)
-          ..lineTo(12, 20)
-          ..lineTo(-6, 5)
-          ..close(),
-        Paint()..color = const Color(0xFF090C18));
-    c.drawLine(
-        const Offset(-3, -4),
-        const Offset(10, 0),
-        Paint()
-          ..color = bright
-          ..strokeWidth = 3.4);
-    c.drawLine(
-        const Offset(18, 0),
-        const Offset(25, -5),
-        Paint()
-          ..color = bright
-          ..strokeWidth = 3.4);
-    c.drawPath(
-        Path()
-          ..moveTo(8, -14)
-          ..lineTo(19, -14)
-          ..lineTo(14, 12)
-          ..close(),
-        Paint()..color = bright);
-    if (king || queen || rook) {
-      for (int i = -2; i <= 2; i++) {
-        final x = i * 11.0;
-        final top = rook ? -33.0 : -47 + i.abs() * 6.0;
-        if (rook) {
-          c.drawRect(Rect.fromLTRB(x - 4, top, x + 4, -19), metal);
-        } else {
-          c.drawPath(
-              Path()
-                ..moveTo(x - 7, -19)
-                ..lineTo(x * 1.24, top)
-                ..lineTo(x + 7, -19)
-                ..close(),
-              Paint()..color = bright);
-          art.ball(Offset(x * 1.24, top), 3, brass: true);
-        }
-      }
-      if (king) {
-        c.drawLine(
-            const Offset(-9, -43),
-            const Offset(9, -43),
+  void _spell(Canvas c, Offset origin, Offset target, double t, Color colour,
+      double opacity) {
+    final king = attacker.type == engine.PieceType.king;
+    final queen = attacker.type == engine.PieceType.queen;
+    final point = Offset.lerp(origin, target, t)!;
+    for (int i = -1; i <= 1; i++) {
+      final y = i * (king ? 43.0 : 23.0);
+      final end = point + Offset(0, y * t);
+      final curve = Path()
+        ..moveTo(origin.dx, origin.dy)
+        ..quadraticBezierTo(
+            point.dx - 31, point.dy + y - (king ? 0 : 45) * t, end.dx, end.dy);
+      for (final w in [12.0, 3.0]) {
+        c.drawPath(
+            curve,
             Paint()
-              ..color = sun
-              ..strokeWidth = 5);
-        c.drawLine(
-            const Offset(0, -54),
-            const Offset(0, -26),
-            Paint()
-              ..color = sun
-              ..strokeWidth = 5);
+              ..style = PaintingStyle.stroke
+              ..strokeCap = StrokeCap.round
+              ..strokeWidth = w
+              ..color = (w > 4 ? colour : frost)
+                  .withValues(alpha: opacity * (w > 4 ? .33 : .93)));
       }
-    } else if (bishop) {
-      c.drawPath(
-          Path()
-            ..moveTo(-24, -18)
-            ..lineTo(0, -59)
-            ..lineTo(25, -18)
-            ..close(),
-          metal);
-      art.ball(const Offset(0, -43), 6, brass: true);
-    } else if (knight) {
-      c.drawPath(
-          Path()
-            ..moveTo(-18, -17)
-            ..lineTo(-33, -44)
-            ..lineTo(-1, -23)
-            ..close(),
-          metal);
-      c.drawPath(
-          Path()
-            ..moveTo(18, -4)
-            ..lineTo(39, 9)
-            ..lineTo(32, 21)
-            ..lineTo(8, 15)
-            ..close(),
-          metal);
+      if (queen) _star(c, end, 13 * opacity, moon);
     }
-    c.drawLine(
-        const Offset(-24, -16),
-        const Offset(27, -16),
-        Paint()
-          ..color = bright
-          ..strokeWidth = 4);
-    c.restore();
-    final guard = Offset(-14 + action * 33, -67 - action * 9);
-    limb(const Offset(-25, -103), guard, 17);
-    joint(const Offset(-27, -99), 18);
+    if (king) {
+      for (int i = 1; i <= 3; i++) {
+        final p = Offset.lerp(origin, point, i / 3)!;
+        c.drawArc(
+            Rect.fromCenter(center: p, width: i * 24 * t, height: i * 45 * t),
+            -1.1,
+            2.2,
+            false,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 4
+              ..color = colour.withValues(alpha: opacity));
+      }
+    }
+    glow(c, point, 55, colour.withValues(alpha: opacity));
+  }
+
+  void _burst(Canvas c, Offset target, double t, Color colour) {
+    glow(c, target, 102 * (1 - t), colour);
+    for (int i = 0; i < 21; i++) {
+      final ray = Offset.fromDirection(i * 2 * math.pi / 21);
+      final p =
+          target + ray * (18 + t * (67 + i % 4 * 18)) + Offset(0, 48 * t * t);
+      if (i % 3 == 1) {
+        _star(c, p, 14 * (1 - t), colour);
+      } else {
+        c.drawLine(
+            p,
+            p + ray * 21 * (1 - t),
+            Paint()
+              ..strokeWidth = 4 * (1 - t)
+              ..strokeCap = StrokeCap.round
+              ..color = frost.withValues(alpha: 1 - t));
+      }
+    }
+  }
+
+  void _star(Canvas c, Offset p, double r, Color colour) {
+    if (r < .1) return;
+    glow(c, p, r * 2, colour);
+    final star = Path();
+    for (int i = 0; i < 10; i++) {
+      final v = p +
+          Offset.fromDirection(
+              -math.pi / 2 + i * math.pi / 5, (i.isEven ? 1 : .43) * r);
+      if (i == 0) {
+        star.moveTo(v.dx, v.dy);
+      } else {
+        star.lineTo(v.dx, v.dy);
+      }
+    }
+    c.drawPath(star..close(), Paint()..color = _Soldier.pearl);
+  }
+
+  void _surprise(Canvas c, Offset at, double scale) {
     c.save();
-    c.translate(guard.dx, guard.dy);
-    c.rotate(-.14 + .28 * action);
-    final shield = Path()
-      ..moveTo(0, -28)
-      ..lineTo(24, -17)
-      ..lineTo(20, 12)
-      ..lineTo(0, 32)
-      ..lineTo(-20, 12)
-      ..lineTo(-24, -17)
-      ..close();
-    c.drawPath(shield, Paint()..color = base);
-    c.drawPath(
-        shield,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = bright);
-    c.scale(32);
-    c.translate(0, .34);
-    Sculptures.paint(c, piece);
-    c.restore();
+    c.translate(at.dx, at.dy);
+    c.rotate(-.22);
+    c.scale(scale);
+    for (final (w, colour) in const [(14.0, _Soldier.ink), (8.0, sun)]) {
+      final paint = Paint()
+        ..color = colour
+        ..strokeWidth = w
+        ..strokeCap = StrokeCap.round;
+      c.drawLine(const Offset(0, -34), const Offset(0, -15), paint);
+      c.drawCircle(Offset.zero, w * .53, paint);
+    }
     c.restore();
   }
 

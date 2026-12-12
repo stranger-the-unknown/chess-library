@@ -107,11 +107,14 @@ void main() {
     expect(settings.tone, SurfaceTone.dark);
     settings.tone = SurfaceTone.mist;
     settings.cinematic = true;
+    expect(settings.soldiers, isTrue);
+    settings.soldiers = false;
     settings.duels = false;
     await pumpEventQueue();
     await settings.load();
     expect(settings.tone, SurfaceTone.mist);
     expect(settings.cinematic, isTrue);
+    expect(settings.soldiers, isFalse);
     expect(settings.playDuels, isFalse);
     expect(settings.appLook, AppLook.yesil);
   });
@@ -205,6 +208,70 @@ void main() {
     await gesture.up();
     await tester.pump();
     expect(move, 'a2a4');
+  });
+
+  testWidgets('both armies march and all six captures resolve on e5',
+      (tester) async {
+    settings.cinematic = true;
+    final game = engine.ChessGame.fromFen(
+        'r6r/ppb1q1pp/5k2/4p3/2NP4/8/PP4PP/R3R1K1 w - - 0 1');
+    final seen = <engine.PieceType>{};
+    final duel = find
+        .byWidgetPredicate((w) => w is CustomPaint && w.painter is Encounter);
+    Future<void> show(engine.ChessMove? move) => tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Center(
+                child: ChessBoardWidget(
+                    game: game, lastMove: move, flipped: true)))));
+    await show(null);
+    for (final uci in ['d4e5', 'e7e5', 'c4e5', 'c7e5', 'e1e5', 'f6e5']) {
+      final move = game.moveFromUci(uci)!;
+      final attacker = game.pieceAt(move.from)!;
+      final victim = game.pieceAt(move.to)!;
+      game.makeMove(move);
+      await show(move);
+      await tester.pump();
+      final scene = tester.widget<CustomPaint>(duel).painter! as Encounter;
+      seen.add(scene.attacker.type);
+      expect(scene.attacker, same(attacker));
+      expect(scene.defender, same(victim));
+      for (int i = 0; i < 24; i++) {
+        await tester.pump(const Duration(milliseconds: 80));
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpAndSettle();
+      expect(duel, findsNothing);
+      expect(game.pieceAt(move.to)?.type, attacker.type);
+    }
+    expect(seen, containsAll(engine.PieceType.values));
+  });
+
+  testWidgets('the army, duel and blindfold options remain independent',
+      (tester) async {
+    settings.cinematic = true;
+    final game = engine.ChessGame();
+    final army = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is SculptedArmy);
+    Future<void> show({bool hidden = false}) => tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Center(
+                child: ChessBoardWidget(game: game, hidePieces: hidden)))));
+    await show();
+    expect((tester.widget<CustomPaint>(army).painter! as SculptedArmy).soldiers,
+        isTrue);
+    settings.soldiers = false;
+    await show();
+    expect((tester.widget<CustomPaint>(army).painter! as SculptedArmy).soldiers,
+        isFalse);
+    expect(settings.playDuels, isTrue);
+    settings.soldiers = true;
+    settings.duels = false;
+    await show(hidden: true);
+    expect(army, findsNothing);
+    await show();
+    expect((tester.widget<CustomPaint>(army).painter! as SculptedArmy).soldiers,
+        isTrue);
+    expect(settings.playDuels, isFalse);
   });
 
   testWidgets('capture duel finishes and can be disabled', (tester) async {

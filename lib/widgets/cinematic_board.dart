@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/chess_engine.dart' as engine;
 
 part 'encounter.dart';
+part 'soldiers.dart';
 
 /// Coordinates in the original square board remain the source of truth for
 /// the texture, hints, arrows, recording and hit tests.
@@ -100,6 +101,8 @@ class SculptedArmy extends CustomPainter {
     required this.pointer,
     required this.captured,
     required this.duel,
+    required this.soldiers,
+    required this.selected,
   }) : super(repaint: motion);
 
   final engine.ChessGame game;
@@ -110,6 +113,8 @@ class SculptedArmy extends CustomPainter {
   final Offset? pointer;
   final engine.Piece? captured;
   final bool duel;
+  final bool soldiers;
+  final engine.Position? selected;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -118,10 +123,10 @@ class SculptedArmy extends CustomPainter {
     final cell = s / 8;
     Offset origin(engine.Position pos) => Offset(
           ((flipped ? 7 - pos.col : pos.col) + .5) * cell,
-          ((flipped ? 7 - pos.row : pos.row) + .62) * cell,
+          ((flipped ? 7 - pos.row : pos.row) + (soldiers ? .77 : .62)) * cell,
         );
     void draw(engine.Piece piece, Offset at,
-        {double lift = 0, double zoom = 1}) {
+        {double lift = 0, double zoom = 1, bool ready = false, double? walk}) {
       final p = c.project(at);
       final unit = cell * c.scale(at.dy);
       canvas.save();
@@ -134,8 +139,30 @@ class SculptedArmy extends CustomPainter {
             ..shader = ui.Gradient.radial(const Offset(0, 0), .46,
                 [const Color(0xB0080910), const Color(0x00000000)]));
       canvas.translate(0, -lift);
-      canvas.scale(zoom * .93, zoom * .84);
-      Sculptures.paint(canvas, piece);
+      if (soldiers) {
+        final facing =
+            (piece.color == engine.Color.white) != flipped ? 1.0 : -1.0;
+        final run = walk != null && walk > 0 && walk < 1;
+        final speed = run ? math.sin(walk * math.pi) : 0.0;
+        final phase = run ? walk * math.pi * 4 : 0.0;
+        final stride = math.min(1.0, speed * 4);
+        final factor = zoom * (ready ? .005 : .00445);
+        canvas.scale(factor * facing * 1.08, factor);
+        if (run || ready) {
+          _Soldier(canvas, piece).paint(
+              step: stride * math.sin(phase),
+              passing: stride * math.cos(phase),
+              lean: .13 * speed,
+              action: ready ? .46 : 0,
+              wind: speed * 13,
+              guard: ready ? .5 : 0);
+        } else {
+          _Soldier.atRest(canvas, piece);
+        }
+      } else {
+        canvas.scale(zoom * .93, zoom * .84);
+        Sculptures.paint(canvas, piece);
+      }
       canvas.restore();
     }
 
@@ -158,17 +185,22 @@ class SculptedArmy extends CustomPainter {
         }
         continue;
       }
-      draw(piece, origin(pos));
+      draw(piece, origin(pos), ready: pos == selected);
     }
     if (dest != null && dest != dragFrom) {
       final piece = game.pieceAt(dest);
       if (piece != null) {
         final end = origin(dest);
-        final point = Offset.lerp(
-            origin(move!.from), end, Curves.easeInOutCubic.transform(t))!;
+        final progress =
+            soldiers ? t * t * (3 - 2 * t) : Curves.easeInOutCubic.transform(t);
+        final point = Offset.lerp(origin(move!.from), end, progress)!;
         final arc = math.sin(t * math.pi);
         draw(piece, point,
-            lift: arc * (piece.type == engine.PieceType.knight ? 0.50 : 0.22));
+            walk: t,
+            lift: arc *
+                (piece.type == engine.PieceType.knight
+                    ? .50
+                    : (soldiers ? 0 : .22)));
         if (captured != null && t > .58) {
           final progress = (t - .58) / .42;
           final hit = c.project(end);
@@ -187,7 +219,7 @@ class SculptedArmy extends CustomPainter {
     if (dragFrom != null && pointer != null) {
       final piece = game.pieceAt(dragFrom!);
       if (piece != null) {
-        draw(piece, c.unproject(pointer!), lift: .14, zoom: 1.17);
+        draw(piece, c.unproject(pointer!), lift: .14, zoom: 1.17, ready: true);
       }
     }
   }

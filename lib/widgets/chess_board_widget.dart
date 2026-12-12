@@ -191,7 +191,9 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
             _captured!.color != piece.color;
         _animation.duration = _duel
             ? SettingsService.duelTime
-            : Duration(milliseconds: settings.cinematic ? 340 : 170);
+            : settings.cinematic
+                ? Duration(milliseconds: settings.soldiers ? 460 : 340)
+                : const Duration(milliseconds: 170);
         _animatingMove = current;
         _animatingPiece = piece;
         _animation.forward(from: 0).whenComplete(() {
@@ -625,6 +627,8 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
         RepaintBoundary(
             child: CustomPaint(
                 painter: SculptedArmy(
+          soldiers: settings.soldiers,
+          selected: _selected,
           game: widget.game,
           flipped: widget.flipped,
           motion: _animation,
