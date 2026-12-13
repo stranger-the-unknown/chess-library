@@ -11,7 +11,9 @@ import numpy as np
 
 RATE = 44100
 ROOT = Path(__file__).resolve().parents[2] / 'assets' / 'sounds'
-WALKS = ('march', 'steel', 'sand', 'leaves', 'robe', 'tread', 'elf', 'hover')
+PAWNS = ('boots', 'steel', 'sand', 'leaves')
+SOFT = PAWNS + ('cloak', 'elf')
+WALKS = SOFT + ('march', 'tread', 'hover', 'robe')
 STEPS = WALKS + ('wings', 'glide', 'roll', 'drive', 'gallop')
 APPROACH = ('armor', 'guard', 'scout', 'infantry', 'rider', 'spell', 'elephant',
             'dragon', 'tracks', 'rotor', 'drone', 'bow', 'charge')
@@ -65,15 +67,28 @@ class Cue:
             s(.005, .33, 490, .31, band=210)
             s(.18, .16, 267, .11, end=199)
             return
+        if name == 'cloak':
+            s(.014, .34, 342, .28, band=127)
+            s(.17, .187, 236, .13, band=69)
+            return
         # Step spacing, body resonance, and the soft texture of the surface.
         gap, body, texture, width = {
-            'steel': (.174, 279, 615, 193),
-            'sand': (.184, 242, 485, 228),
-            'leaves': (.153, 305, 810, 290),
+            'steel': (.198, 248, 473, 147),
+            'sand': (.208, 209, 375, 152),
+            'leaves': (.187, 261, 558, 181),
+            'boots': (.218, 184, 329, 114),
             'march': (.185, 206, 405, 149),
             'tread': (.213, 166, 308, 106),
-            'elf': (.159, 344, 695, 247),
+            'elf': (.178, 276, 441, 139),
         }[name]
+        if name in PAWNS or name == 'elf':
+            # A padded footfall has a rounded onset and no pitched chirp.
+            for at, pitch in [(.012, 1), (gap, .92)]:
+                s(at, .144, body*pitch, .38, band=77)
+                s(at+.022, .153, texture*pitch, .15, band=width)
+            if name == 'elf':
+                s(.03, .33, 387, .13, band=125)
+            return
         for at, pitch, gain in [(.006, 1, .86), (gap, .91, 1)]:
             s(at, .117, body*pitch, .14*gain, end=body*pitch*.69)
             s(at, .092, body*1.35, .33*gain, band=118)
@@ -82,8 +97,6 @@ class Cue:
                 s(at+.064, .069, 312, .16, band=114)
             if name == 'tread':
                 s(at+.023, .16, 232, .19, band=58)
-        if name == 'elf':
-            s(.045, .292, 528, .17, band=195)
 
     def steps(self, material, start=0):
         for at, f in [(start, 217), (start+.174, 189)]:
@@ -183,6 +196,8 @@ class Cue:
         power = np.cumsum(y*y)
         rms = np.sqrt(max(power[3528:] - power[:-3528]) / 3528)
         level = .073 if name in WALKS else .153 if name in CONTACT else .123
+        if name in SOFT:
+            level = .052
         y *= min(.83 / abs(y).max(), level / rms)
         wav = ROOT / 'wav' / ('3d-' + name + '.wav')
         with wave.open(str(wav), 'wb') as out:

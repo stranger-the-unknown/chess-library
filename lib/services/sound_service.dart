@@ -40,6 +40,7 @@ class SoundService {
   // One WAV per cue for Android playback, MP4 recording and Linux.
   // Windows loads the matching MP3. Keep the same keys on all platforms.
   static const _march = '3d-march';
+  static const _boots = '3d-boots';
   static const _drive = '3d-drive';
   static const _gallop = '3d-gallop';
   static const _take = '3d-take';
@@ -54,6 +55,7 @@ class SoundService {
   static const _clash = '3d-clash';
   static const _impact = '3d-impact';
 
+  static const _cloak = '3d-cloak';
   static const _robe = '3d-robe';
   static const _tread = '3d-tread';
   static const _elf = '3d-elf';
@@ -83,6 +85,7 @@ class SoundService {
     gameEnd,
     notify,
     _march,
+    _boots,
     _drive,
     _gallop,
     _take,
@@ -96,6 +99,7 @@ class SoundService {
     _drone,
     _clash,
     _impact,
+    _cloak,
     _robe,
     _tread,
     _elf,
@@ -301,7 +305,8 @@ class SoundService {
           ArmySet.ivory => _tread,
           ArmySet.fantasy => _elf,
           ArmySet.modern => _hover,
-          ArmySet.citadel || ArmySet.miniature => _robe,
+          ArmySet.citadel => _cloak,
+          ArmySet.miniature => _robe,
         };
       }
       if (army == ArmySet.miniature) {
@@ -310,7 +315,8 @@ class SoundService {
       if (modern) {
         return switch (piece) {
           'Q' || 'R' || 'N' => _drive,
-          _ => _march,
+          'K' => _march,
+          _ => _boots,
         };
       }
       if (fantasy && (piece == 'N' || piece == 'Q')) return _wings;

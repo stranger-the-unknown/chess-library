@@ -65,6 +65,17 @@ void main() {
     expect(String.fromCharCodes(file.readAsBytesSync().take(4)), 'RIFF');
   });
 
+  test('aynı uzunluktaki eski ses güncellenir', () async {
+    installed = {'paplay'};
+    await LinuxSound.instance.play('capture', _names);
+    final file = File(started.single.$2.single);
+    final original = await file.readAsBytes();
+    await file.writeAsBytes(List.filled(original.length, 0));
+    LinuxSound.instance.reset();
+    await LinuxSound.instance.init(_names);
+    expect(await file.readAsBytes(), original);
+  });
+
   test('yalnız aplay varsa sessiz kipte çağrılıyor', () async {
     installed = {'aplay'};
     await LinuxSound.instance.play('move-self', _names);

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 
@@ -79,7 +79,8 @@ class LinuxSound {
         final bytes =
             data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
         final file = File('${dir.path}${Platform.pathSeparator}$name.wav');
-        if (!await file.exists() || await file.length() != bytes.length) {
+        // A replacement cue can have exactly the same duration and size.
+        if (!await file.exists() || !listEquals(await file.readAsBytes(), bytes)) {
           await file.writeAsBytes(bytes, flush: true);
         }
         _files[name] = file.path;

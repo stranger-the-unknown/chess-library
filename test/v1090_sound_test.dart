@@ -24,6 +24,8 @@ import 'army_test_helper.dart';
 /// kendisi öykünücüde denendi (bkz. sürüm notu).
 
 const _names = [
+  '3d-march',
+  '3d-cloak',
   '3d-robe',
   '3d-tread',
   '3d-elf',
@@ -51,7 +53,7 @@ const _names = [
   'game-start',
   'game-end',
   'notify',
-  '3d-march',
+  '3d-boots',
   '3d-gallop',
   '3d-drive',
   '3d-take',
@@ -212,8 +214,25 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(played(), [
       '3d-steel', '3d-armor', '3d-sand', '3d-guard',
-      '3d-leaves', '3d-scout', '3d-march', '3d-infantry',
+      '3d-leaves', '3d-scout', '3d-boots', '3d-infantry',
     ]);
+  });
+
+  testWidgets('tek ve çift kare piyon yürüyüşü aynı sesi kullanır',
+      (tester) async {
+    final settings = SettingsService.instance;
+    settings.cinematic = true;
+    settings.army = ArmySet.modern;
+    await warmArmy(tester, settings.army);
+    await tester.pumpWidget(const MaterialApp(
+        home: GameScreen(uciMoves: ['e2e3', 'd7d5', 'e3e4', 'd5d4'])));
+    await tester.pumpAndSettle();
+    calls.clear();
+    for (int i = 0; i < 4; i++) {
+      await tester.tap(find.byTooltip(t('game.forward')).first);
+      await tester.pumpAndSettle();
+    }
+    expect(played(), List.filled(4, '3d-boots'));
   });
 
   test('fil yürüyüşü piyondan ve alma sesinden bağımsız', () async {
@@ -224,7 +243,7 @@ void main() {
       SoundService.instance.playForSan('Bc4');
     }
     await Future<void>.delayed(Duration.zero);
-    expect(played(), ['3d-robe', '3d-tread', '3d-elf', '3d-hover', '3d-robe']);
+    expect(played(), ['3d-cloak', '3d-tread', '3d-elf', '3d-hover', '3d-robe']);
   });
 
   test('düellosuz şah çekerek alma tek ses, mat ve körleme ayrı', () async {
@@ -308,7 +327,7 @@ void main() {
         await step('game.forward');
         await tester.pumpAndSettle();
       }
-      final stepSound = army == ArmySet.modern ? '3d-march' : '3d-leaves';
+      final stepSound = army == ArmySet.modern ? '3d-boots' : '3d-leaves';
       expect(played(), [stepSound, stepSound]);
       await step('game.forward');
       expect(
