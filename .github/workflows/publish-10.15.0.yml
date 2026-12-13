@@ -1,0 +1,76 @@
+name: Publish Chess Library 10.15.0
+on:
+  push:
+    branches: [publish-10.15.0]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TARGET: e1258db71d259ba0c78910084d7db1c86534bc90
+      REPO: stranger-the-unknown/chess-library
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check release sources and build results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "$REPO"
+          test "$(git rev-parse HEAD^)" = "$TARGET"
+          test "$(gh api repos/$REPO/commits/main --jq .sha)" = "$TARGET"
+          mkdir dist
+          for target in linux windows; do
+            if [ "$target" = linux ]; then run=49082258985; else run=49082261159; fi
+            gh api "repos/$REPO/actions/runs/$run" | jq -e --arg sha "$TARGET" --arg name "$target" '.head_sha==$sha and .conclusion=="success" and (.name|ascii_downcase)==$name'
+            gh run download "$run" -n "$target-package" -D dist -R "$REPO"
+          done
+          git archive --format=zip -9 --prefix=chess-library-10.15.0/ -o dist/chess-library-10.15.0.zip "$TARGET"
+          unzip -z dist/chess-library-10.15.0.zip | grep -Fx "$TARGET"
+      - name: Reconstruct and verify the locally signed Android package
+        run: |
+          set -euo pipefail
+          curl --fail -LsS --retry 3 -o old.apk "https://github.com/$REPO/releases/download/v10.14.0/Chess.Library.10.14.0.Android.apk"
+          echo "dcb12fb5ea2019b1981783be99d3baeab88bea6b52814f591565be05844bebd7  old.apk" | sha256sum -c
+          cat staging/patch-* > android.zst
+          echo "11c123dfdeb9032690623c2fded11a42ea69120780759f0969b8bfe357ac4dfa  android.zst" | sha256sum -c
+          apk="dist/Chess Library 10.15.0 Android.apk"
+          zstd --long=29 -d --patch-from=old.apk android.zst -o "$apk"
+          echo "4efa3d5e6defb49a5623e48fd99eb536e57b4b963930fa687b3763f403aa0572  $apk" | sha256sum -c
+      - name: Inspect deliverables
+        run: |
+          set -euo pipefail
+          python3 staging/verify.py
+          for f in dist/Chess*; do mv "$f" "${f// /.}"; done
+          echo "813529cd670eeeee70122ff216b45e049b7cfd0e06901ab3f5bae64f447cfcc8  dist/Chess.Library.10.15.0.Kurulum.exe" | sha256sum -c
+          echo "82610af3d3d764300cf0db0b8e2b4521f7234c3e35fbe2229f7934599e53b6e8  dist/Chess.Library.10.15.0.Windows.zip" | sha256sum -c
+          echo "a7190e09f2193d9d91f29fff7e0f27d190e71ba6006fee220e8e9659f00c6fea  dist/Chess.Library.10.15.0.Linux.tar.gz" | sha256sum -c
+          sha256sum dist/*
+      - name: Publish five verified files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$REPO/commits/main --jq .sha)" = "$TARGET"
+          gh release create v10.15.0 dist/* --draft --repo "$REPO" --target "$TARGET" --title "Chess Library 10.15.0" --notes-file staging/notes.md
+          gh api "repos/$REPO/releases?per_page=30" > releases.json
+          release_id="$(jq -er --arg sha "$TARGET" '.[]|select(.draft and .tag_name=="v10.15.0" and .target_commitish==$sha and (.assets|length)==5 and all(.assets[]; .state=="uploaded"))|.id' releases.json)"
+          test -n "$release_id"
+          gh api "repos/$REPO/releases/$release_id/assets" > assets.json
+          python3 - <<'PY'
+          import json, pathlib, hashlib
+          files = {p.name.replace(' ', '.'):p for p in pathlib.Path('dist').iterdir()}
+          for asset in json.load(open('assets.json')):
+              path = files.pop(asset['name'])
+              assert asset['size']==path.stat().st_size
+              with path.open('rb') as f:
+                  assert asset['digest']=='sha256:'+hashlib.file_digest(f,'sha256').hexdigest()
+          assert not files
+          PY
+          gh api --method PATCH "repos/$REPO/releases/$release_id" -F draft=false -f make_latest=true --jq '{html_url,tag_name,draft,files:[.assets[].name]}'
