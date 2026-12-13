@@ -23,6 +23,8 @@ import 'package:chess_pgn_reader/widgets/move_list.dart';
 import 'package:chess_pgn_reader/widgets/piece_widget.dart';
 import 'package:chess_pgn_reader/widgets/watch_speed_button.dart';
 
+import 'army_test_helper.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final settings = SettingsService.instance;
@@ -56,6 +58,9 @@ void main() {
   });
 
   Future<void> open(WidgetTester tester, Widget child) async {
+    if (settings.cinematic && settings.soldiers && settings.army != ArmySet.miniature) {
+      await warmArmy(tester, settings.army);
+    }
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
@@ -226,6 +231,35 @@ void main() {
     expect(settings.boardSurface, BoardAssets.boards.last);
     settings.cinematic = false;
     expect(settings.boardSurface, 'wood2');
+  });
+
+  testWidgets('cold and cached boards never substitute miniatures', (tester) async {
+    settings.cinematic = true;
+    final game = engine.ChessGame();
+    final army = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is SculptedArmy);
+    Future<void> show() => tester.pumpWidget(
+        MaterialApp(home: ChessBoardWidget(game: game)));
+    SculptedArmy painter() => tester.widget<CustomPaint>(army).painter! as SculptedArmy;
+
+    settings.army = ArmySet.modern;
+    await show();
+    expect(army, findsNothing);
+    settings.army = ArmySet.fantasy;
+    await tester.pump();
+    expect(army, findsNothing);
+    settings.army = ArmySet.miniature;
+    await tester.pump();
+    expect(painter().frames, isNull);
+    expect(painter().soldiers, isTrue);
+    // Warm a different atlas that has no outstanding load.
+    settings.army = ArmySet.ivory;
+    await warmArmy(tester, settings.army);
+    await show();
+    expect(painter().frames?.army, ArmySet.ivory);
+    await tester.pumpWidget(const SizedBox());
+    await show();
+    expect(painter().frames?.army, ArmySet.ivory);
   });
 
   testWidgets('the coordinate switch reaches every 3D frame', (tester) async {
@@ -488,6 +522,7 @@ void main() {
             body: Center(
                 child: ChessBoardWidget(
                     game: game, lastMove: move, flipped: true)))));
+    await warmArmy(tester, settings.army);
     await show(null);
     for (final uci in ['d4e5', 'e7e5', 'c4e5', 'c7e5', 'e1e5', 'f6e5']) {
       final move = game.moveFromUci(uci)!;
@@ -521,6 +556,7 @@ void main() {
         home: Scaffold(
             body: Center(
                 child: ChessBoardWidget(game: game, hidePieces: hidden)))));
+    await warmArmy(tester, settings.army);
     await show();
     expect((tester.widget<CustomPaint>(army).painter! as SculptedArmy).soldiers,
         isTrue);

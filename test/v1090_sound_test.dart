@@ -13,6 +13,8 @@ import 'package:chess_pgn_reader/services/android_sound.dart';
 import 'package:chess_pgn_reader/services/settings_service.dart';
 import 'package:chess_pgn_reader/services/sound_service.dart';
 
+import 'army_test_helper.dart';
+
 /// 10.9.0: Android'de hamle sesleri SoundPool'la (`GameSounds.kt`).
 ///
 /// Ekran kaydında bazı hamlelerde cızırtı vardı (aynı kayıtla YouTube
@@ -22,6 +24,19 @@ import 'package:chess_pgn_reader/services/sound_service.dart';
 /// kendisi öykünücüde denendi (bkz. sürüm notu).
 
 const _names = [
+  '3d-steel',
+  '3d-sand',
+  '3d-leaves',
+  '3d-wings',
+  '3d-glide',
+  '3d-roll',
+  '3d-guard',
+  '3d-scout',
+  '3d-infantry',
+  '3d-bow',
+  '3d-charge',
+  '3d-check',
+
   'move-self',
   'move-opponent',
   'capture',
@@ -162,11 +177,11 @@ void main() {
     sounds.playForSan('Qxd5');
     await Future<void>.delayed(Duration.zero);
     expect(played(), [
-      '3d-march',
-      '3d-gallop',
-      '3d-rider',
+      '3d-leaves',
+      '3d-wings',
+      '3d-wings',
       '3d-dragon',
-      '3d-spell',
+      '3d-bow',
       '3d-elephant',
       '3d-drive',
       '3d-drone',
@@ -182,6 +197,80 @@ void main() {
     ]);
   });
 
+  test('piyonların adım ve alma sesleri sete göre değişir', () async {
+    final settings = SettingsService.instance;
+    settings.cinematic = true;
+    for (final army in [ArmySet.citadel, ArmySet.ivory, ArmySet.fantasy, ArmySet.modern]) {
+      settings.army = army;
+      SoundService.instance.playForSan('e4');
+      SoundService.instance.playForSan('exd5');
+    }
+    await Future<void>.delayed(Duration.zero);
+    expect(played(), [
+      '3d-steel', '3d-armor', '3d-sand', '3d-guard',
+      '3d-leaves', '3d-scout', '3d-march', '3d-infantry',
+    ]);
+  });
+
+  test('düellosuz şah çekerek alma tek ses, mat ve körleme ayrı', () async {
+    final settings = SettingsService.instance;
+    settings.cinematic = true;
+    final sounds = SoundService.instance;
+    sounds.playForSan('Bxf7+!', animate: false);
+    settings.duels = false;
+    sounds.playForSan('exd6+');
+    sounds.playForSan('gxh8=Q+');
+    sounds.playForSan('Qxf7#');
+    sounds.playForSan('Bxf7+', hidden: true);
+    settings.cinematic = false;
+    sounds.playForSan('Bxf7+');
+    await Future<void>.delayed(Duration.zero);
+    expect(played(), ['3d-check', '3d-check', '3d-check', 'game-end', 'move-check', 'move-check']);
+  });
+
+  for (final (fen, move) in [
+    ('4k3/5p2/8/8/2B5/8/8/4K3 w - - 0 1', 'c4f7'), // direct
+    ('4k3/8/8/3p4/4P3/8/8/4R1K1 w - - 0 1', 'e4d5'), // discovered
+    ('4k3/8/8/3pP3/8/8/8/4R1K1 w - d6 0 2', 'e5d6'), // en passant
+  ]) {
+    testWidgets('şahlı alma yaklaşma ve temasta tek uyarı: $move', (tester) async {
+      final settings = SettingsService.instance;
+      settings.cinematic = true;
+      settings.army = ArmySet.citadel;
+      await warmArmy(tester, settings.army);
+      await tester.pumpWidget(MaterialApp(
+          home: GameScreen(startFen: fen, uciMoves: [move])));
+      await tester.pumpAndSettle();
+      calls.clear();
+      await tester.tap(find.byTooltip(t('game.forward')).first);
+      await tester.pump();
+      final board = tester.widget<ChessBoardWidget>(find.byType(ChessBoardWidget));
+      expect(board.game.isCheck, isTrue);
+      final approach = move == 'c4f7' ? '3d-spell' : '3d-armor';
+      await tester.pump(const Duration(milliseconds: 1000));
+      expect(played(), [approach]);
+      await tester.pumpAndSettle();
+      expect(played(), [approach, '3d-check']);
+    });
+  }
+
+  testWidgets('matla biten alışta ikinci temas sesi yok', (tester) async {
+    final settings = SettingsService.instance;
+    settings.cinematic = true;
+    await warmArmy(tester, settings.army);
+    await tester.pumpWidget(const MaterialApp(home: GameScreen(
+      startFen: '7k/6p1/5K2/8/8/8/8/6Q1 w - - 0 1',
+      uciMoves: ['g1g7'],
+    )));
+    await tester.pumpAndSettle();
+    calls.clear();
+    await tester.tap(find.byTooltip(t('game.forward')).first);
+    await tester.pumpAndSettle();
+    final board = tester.widget<ChessBoardWidget>(find.byType(ChessBoardWidget));
+    expect(board.game.isCheckmate, isTrue);
+    expect(played(), ['game-end']);
+  });
+
   for (final army in [ArmySet.fantasy, ArmySet.modern]) {
     testWidgets(
         '3B tahta temas anında tek ses çalar, geri alınırsa susar: $army',
@@ -190,6 +279,7 @@ void main() {
       settings.cinematic = true;
       settings.soldiers = true;
       settings.army = army;
+      await warmArmy(tester, army);
       await tester.pumpWidget(const MaterialApp(
           home: GameScreen(uciMoves: ['e2e4', 'd7d5', 'e4d5', 'd8d5'])));
       await tester.pumpAndSettle();
@@ -203,7 +293,8 @@ void main() {
         await step('game.forward');
         await tester.pumpAndSettle();
       }
-      expect(played(), ['3d-march', '3d-march']);
+      final stepSound = army == ArmySet.modern ? '3d-march' : '3d-leaves';
+      expect(played(), [stepSound, stepSound]);
       await step('game.forward');
       expect(
           tester
@@ -212,7 +303,7 @@ void main() {
               ?.uci,
           'e4d5');
       await tester.pump(const Duration(milliseconds: 1000));
-      expect(played().last, '3d-armor');
+      expect(played().last, army == ArmySet.modern ? '3d-infantry' : '3d-scout');
       await tester.pump(const Duration(milliseconds: 80));
       await tester.pumpAndSettle();
       expect(played().skip(3),

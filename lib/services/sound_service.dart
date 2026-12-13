@@ -10,7 +10,7 @@ import 'settings_service.dart';
 
 /// Hamle sesleri ve titreşim.
 ///
-/// Ses kümesi ve öncelik sırası chess.com ile aynıdır: şah çekilen hamle
+/// 2B ses kümesi ve öncelik sırası chess.com ile aynıdır: şah çekilen hamle
 /// "move-check", rok "castle", terfi "promote", alma "capture", kendi
 /// hamlen "move-self", rakibin hamlesi "move-opponent".
 ///
@@ -54,6 +54,19 @@ class SoundService {
   static const _clash = '3d-clash';
   static const _impact = '3d-impact';
 
+  static const _steel = '3d-steel';
+  static const _sand = '3d-sand';
+  static const _leaves = '3d-leaves';
+  static const _wings = '3d-wings';
+  static const _glide = '3d-glide';
+  static const _roll = '3d-roll';
+  static const _guard = '3d-guard';
+  static const _scout = '3d-scout';
+  static const _infantry = '3d-infantry';
+  static const _bow = '3d-bow';
+  static const _charge = '3d-charge';
+  static const _captureCheck = '3d-check';
+
   static const List<String> _names = [
     moveSelf,
     moveOpponent,
@@ -79,6 +92,18 @@ class SoundService {
     _drone,
     _clash,
     _impact,
+    _steel,
+    _sand,
+    _leaves,
+    _wings,
+    _glide,
+    _roll,
+    _guard,
+    _scout,
+    _infantry,
+    _bow,
+    _charge,
+    _captureCheck,
   ];
 
   /// Her ses kendi hazırlık Future'ını taşır.
@@ -202,6 +227,14 @@ class SoundService {
       _vibrate(strong: true);
       return;
     }
+    // A checking capture has two phases during a duel. Play the approach
+    // now and let the board play the check at contact. Without a duel,
+    // play the combined cue immediately. Mate keeps its end-of-game cue.
+    if (isCapture && boardCue != null && isCheck) {
+      play(boardCue == _take ? _captureCheck : boardCue);
+      _vibrate(strong: true);
+      return;
+    }
     if (isCheck) {
       play(check);
       _vibrate(strong: true);
@@ -229,6 +262,7 @@ class SoundService {
     bool animate = true,
   }) {
     final settings = SettingsService.instance;
+    san = san.trim().replaceFirst(_annotations, '');
     playMoveSound(
       boardCue: settings.cinematic && !hidden
           ? _cinematicCue(settings, san, animate)
@@ -242,15 +276,34 @@ class SoundService {
     );
   }
 
+  static final _annotations = RegExp(r'[!?]+$');
+
   // SAN uses the moving piece, including on promotion and en passant.
   static String _cinematicCue(
       SettingsService settings, String san, bool animate) {
     final army = settings.soldiers ? settings.army : null;
     final modern = army == ArmySet.modern;
     final piece = san.isEmpty ? '' : san[0];
+    final fantasy = army == ArmySet.fantasy;
+    final elephant = army == ArmySet.ivory && piece == 'B';
     if (!san.contains('x')) {
-      if (modern && const ['B', 'Q', 'R', 'N'].contains(piece)) return _drive;
-      return piece == 'N' ? _gallop : _march;
+      if (army == null || army == ArmySet.miniature) return moveSelf;
+      if (modern) {
+        return switch (piece) {
+          'B' || 'Q' || 'R' || 'N' => _drive,
+          _ => _march,
+        };
+      }
+      if (fantasy && (piece == 'N' || piece == 'Q')) return _wings;
+      if (piece == 'N') return _gallop;
+      if (piece == 'R') return _roll;
+      if (piece == 'K' ||
+          piece == 'Q' ||
+          (piece == 'B' && !elephant && !fantasy)) {
+        return _glide;
+      }
+      if (fantasy) return _leaves;
+      return army == ArmySet.ivory ? _sand : _steel;
     }
     if (!animate || !settings.playDuels) return _take;
     if (modern) {
@@ -258,21 +311,30 @@ class SoundService {
         'B' => _drone,
         'Q' => _rotor,
         'R' || 'N' => _tracks,
-        _ => _armor,
+        _ => _infantry,
       };
     }
     return switch (piece) {
-      'Q' when army == ArmySet.fantasy => _dragon,
-      'B' when army == ArmySet.ivory => _elephant,
+      'Q' when fantasy => _dragon,
+      'N' when fantasy => _wings,
+      'B' when fantasy => _bow,
+      'B' when elephant => _elephant,
       'B' || 'Q' || 'K' => _spell,
+      'R' => _charge,
       'N' => _rider,
+      _ when fantasy => _scout,
+      _ when army == ArmySet.ivory => _guard,
       _ => _armor,
     };
   }
 
-  void playDuelImpact() {
+  void playDuelImpact({bool isCheck = false}) {
     final settings = SettingsService.instance;
     if (!settings.playDuels) return;
+    if (isCheck) {
+      play(_captureCheck);
+      return;
+    }
     play(settings.soldiers && settings.army == ArmySet.modern
         ? _impact
         : _clash);

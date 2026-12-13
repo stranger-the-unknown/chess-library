@@ -146,7 +146,12 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
   void _onDuelFrame() {
     if (!_impactPending || _animation.value < Encounter.contact) return;
     _impactPending = false;
-    if (!widget.hidePieces) SoundService.instance.playDuelImpact();
+    if (widget.hidePieces) return;
+    // Inspect the resulting position: the checking piece can be behind
+    // the attacker (discovered check), including on en passant.
+    final check = widget.game.isCheck;
+    if (check && widget.game.isCheckmate) return;
+    SoundService.instance.playDuelImpact(isCheck: check);
   }
 
   late List<engine.Piece?> _previousBoard;
@@ -576,59 +581,65 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
           final size = constraints.biggest.shortestSide;
           final square = size / 8;
 
-          return MouseRegion(
-            // Masaüstünde tahta oynanabilir olduğunda imleç el şeklini alır.
-            cursor: _canPlay ? SystemMouseCursors.click : MouseCursor.defer,
-            // Sağ tuş ayrı bir katmanda dinlenir: hamle tanıyıcıları
-            // yalnızca sol tuşu kabul ettiği için ikisi çakışmaz ve
-            // işaretleme tahta oynanamaz durumdayken de çalışır.
-            child: Listener(
-              onPointerDown: (event) {
-                if (event.buttons & kSecondaryButton == 0) return;
-                _onMarkStart(event.localPosition, square);
-              },
-              onPointerMove: (event) {
-                if (event.buttons & kSecondaryButton == 0) return;
-                _onMarkUpdate(event.localPosition, square);
-              },
-              onPointerUp: (_) => _onMarkEnd(),
-              onPointerCancel: (_) => _onMarkEnd(),
-              child: GestureDetector(
-                dragStartBehavior: settings.cinematic
-                    ? DragStartBehavior.down
-                    : DragStartBehavior.start,
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (details) => _onTapUp(details, square),
-                onPanStart: (details) => _onPanStart(details, square),
-                onPanUpdate: _onPanUpdate,
-                onPanEnd: (_) => _onPanEnd(square),
-                onPanCancel: _onPanCancel,
-                child: SizedBox(
-                  width: size,
-                  height: size,
-                  child: ArmySheet(
-                    army: settings.cinematic && settings.soldiers && !widget.hidePieces
-                        ? settings.army
-                        : null,
-                    builder: (frames) => _scene(settings, size, square, scheme, frames),
-                  ),
-                ),
-              ),
-            ),
+          return ArmySheet(
+            army: settings.cinematic && settings.soldiers && !widget.hidePieces
+                ? settings.army
+                : null,
+            loading: () => _scene(settings, size, square, scheme, null, loading: true),
+            builder: (frames) => _interactiveBoard(settings, size, square, scheme, frames),
           );
         },
       ),
     );
   }
 
-  Widget _scene(SettingsService settings, double size, double square,
+  Widget _interactiveBoard(SettingsService settings, double size, double square,
       ColorScheme scheme, ArmyFrames? frames) {
+    return MouseRegion(
+      // Masaüstünde tahta oynanabilir olduğunda imleç el şeklini alır.
+      cursor: _canPlay ? SystemMouseCursors.click : MouseCursor.defer,
+      // Sağ tuş ayrı bir katmanda dinlenir: hamle tanıyıcıları
+      // yalnızca sol tuşu kabul ettiği için ikisi çakışmaz ve
+      // işaretleme tahta oynanamaz durumdayken de çalışır.
+      child: Listener(
+        onPointerDown: (event) {
+          if (event.buttons & kSecondaryButton == 0) return;
+          _onMarkStart(event.localPosition, square);
+        },
+        onPointerMove: (event) {
+          if (event.buttons & kSecondaryButton == 0) return;
+          _onMarkUpdate(event.localPosition, square);
+        },
+        onPointerUp: (_) => _onMarkEnd(),
+        onPointerCancel: (_) => _onMarkEnd(),
+        child: GestureDetector(
+          dragStartBehavior: settings.cinematic
+              ? DragStartBehavior.down
+              : DragStartBehavior.start,
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (details) => _onTapUp(details, square),
+          onPanStart: (details) => _onPanStart(details, square),
+          onPanUpdate: _onPanUpdate,
+          onPanEnd: (_) => _onPanEnd(square),
+          onPanCancel: _onPanCancel,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: _scene(settings, size, square, scheme, frames),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _scene(SettingsService settings, double size, double square,
+      ColorScheme scheme, ArmyFrames? frames, {bool loading = false}) {
     final depth = settings.cinematic;
     final camera = BoardCamera(size, settings.boardAngle);
     final hover = settings.highlightTarget && _dragFrom != null && _dragPosition != null
         ? _positionAt(_dragPosition!, square)
         : null;
-    final visible = !widget.hidePieces;
+    final visible = !widget.hidePieces && !loading;
     final surface =
         Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
       _buildBoardBackground(settings, size),

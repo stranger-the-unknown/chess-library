@@ -23,6 +23,8 @@ import 'package:chess_pgn_reader/services/sound_service.dart';
 import 'package:chess_pgn_reader/services/android_sound.dart';
 import 'package:chess_pgn_reader/widgets/chess_board_widget.dart';
 
+import 'army_test_helper.dart';
+
 /// 10.10.0: Instagram'a ekran kaydıyla paylaşılan oyunlar için —
 /// sonucun sonda görünmesi ve uygulamanın kendi aldığı ekran kaydı.
 
@@ -242,6 +244,7 @@ void main() {
         _settings.cinematic = true;
         _settings.soundEnabled = true;
         _settings.army = ArmySet.fantasy;
+        await warmArmy(tester, _settings.army);
         final sounds = <String>[];
         final previous = SoundService.useSoundPool;
         SoundService.useSoundPool = true;
@@ -297,7 +300,7 @@ void main() {
         await tester.pump();
         expect(duel, findsNothing);
         expect(sounds, [
-          '3d-march', '3d-march', '3d-armor', '3d-clash',
+          '3d-leaves', '3d-leaves', '3d-scout', '3d-clash',
           '3d-dragon', '3d-clash',
         ]);
         await tester.pump(const Duration(milliseconds: 1700));

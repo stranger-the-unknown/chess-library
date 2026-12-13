@@ -645,7 +645,8 @@ class _StudyViewState extends State<_StudyView> {
     }
 
     if (_cursor >= widget.opening.uciMoves.length - 1) {
-      SoundService.instance.playNotify();
+      // In 3D the last move is still sounding, possibly a checking capture.
+      if (!SettingsService.instance.cinematic) SoundService.instance.playNotify();
       if (!_mistakeMade) {
         await _service.registerSuccess(widget.opening.id);
       }
