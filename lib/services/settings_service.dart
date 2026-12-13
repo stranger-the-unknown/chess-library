@@ -47,7 +47,17 @@ enum WatchSpeed {
   ];
 }
 
-enum ArmySet { citadel, ivory, miniature }
+enum ArmySet { citadel, ivory, fantasy, modern, miniature }
+
+enum BoardModel {
+  current(null),
+  walnut('dark_wood'),
+  palace('blue_marble'),
+  obsidian('slate');
+
+  const BoardModel(this.surface);
+  final String? surface;
+}
 
 /// Uygulama tercihlerini tutar ve değiştiğinde dinleyicilere haber verir.
 ///
@@ -79,6 +89,7 @@ class SettingsService extends ChangeNotifier {
   bool _duels = true;
   bool _soldiers = true;
   ArmySet _army = ArmySet.citadel;
+  BoardModel _boardModel = BoardModel.current;
   bool _showCoordinates = true;
 
   /// Tahta boyutu seçeneği (0 küçük, 1 orta, 2 büyük). Yalnızca iki
@@ -158,6 +169,9 @@ class SettingsService extends ChangeNotifier {
   String get boardTheme => _boardTheme;
   bool get cinematic => _cinematic;
   ArmySet get army => _army;
+  BoardModel get boardModel => _boardModel;
+  String get boardSurface =>
+      _cinematic ? _boardModel.surface ?? _boardTheme : _boardTheme;
   bool get soldiers => _soldiers;
   bool get duels => _duels;
   bool get playDuels => _cinematic && _duels && _animateMoves;
@@ -247,6 +261,9 @@ class SettingsService extends ChangeNotifier {
         storedBoard != null && BoardAssets.boards.contains(storedBoard)
             ? storedBoard
             : _defaultBoardTheme;
+    final storedModel = _string(prefs, 'boardModel');
+    _boardModel = BoardModel.values.firstWhere((model) => model.name == storedModel,
+        orElse: () => BoardModel.current);
     final storedArmy = _string(prefs, 'army');
     _army = ArmySet.values.firstWhere((set) => set.name == storedArmy,
         orElse: () => ArmySet.citadel);
@@ -407,6 +424,12 @@ class SettingsService extends ChangeNotifier {
   set boardTheme(String value) {
     _boardTheme = value;
     _set('boardTheme', value);
+    notifyListeners();
+  }
+
+  set boardModel(BoardModel value) {
+    _boardModel = value;
+    _set('boardModel', value.name);
     notifyListeners();
   }
 

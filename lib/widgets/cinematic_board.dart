@@ -3,9 +3,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import '../models/chess_engine.dart' as engine;
-import '../services/settings_service.dart' show ArmySet;
+import '../services/settings_service.dart' show ArmySet, BoardModel;
 import 'army_sheet.dart';
 
+part 'board_model.dart';
 part 'encounter.dart';
 part 'soldiers.dart';
 
@@ -15,9 +16,9 @@ class BoardCamera {
   BoardCamera(this.size);
   final double size;
   static const _depth = .16;
-  static const _width = .89;
-  static const _height = .77;
-  static const _center = .515;
+  static const _width = .82;
+  static const _height = .73;
+  static const _center = .51;
 
   Matrix4 get plane => Matrix4.identity()
     ..setEntry(0, 0, _width)
@@ -44,53 +45,6 @@ class BoardCamera {
         child: Transform(
             alignment: Alignment.center, transform: plane, child: child),
       );
-}
-
-/// The plinth extends below the actual playing surface.
-class BoardPlinth extends CustomPainter {
-  const BoardPlinth();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width;
-    final c = BoardCamera(s);
-    final corners = [Offset.zero, Offset(s, 0), Offset(s, s), Offset(0, s)]
-        .map(c.project)
-        .toList();
-    final path = Path()..addPolygon(corners, true);
-    final paint = Paint()..strokeJoin = StrokeJoin.round;
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(s * .036)),
-        paint
-          ..shader = ui.Gradient.radial(Offset(s * .35, 0), s, [
-            const Color(0xFF39475D),
-            const Color(0xFF111C2B),
-            const Color(0xFF090F1A)
-          ], [
-            0,
-            .62,
-            1
-          ]));
-    paint.shader = null;
-    paint.style = PaintingStyle.stroke;
-    for (final (depth, width, color) in const [
-      (.022, .029, 0xFF05080C),
-      (.015, .029, 0xFF60442B),
-      (.009, .026, 0xFF241F22),
-      (.001, .026, 0xFFEECA87),
-      (0.0, .020, 0xFF54402A),
-      (0.0, .008, 0xFFDCB879)
-    ]) {
-      canvas.drawPath(
-          path.shift(Offset(0, s * depth)),
-          paint
-            ..strokeWidth = s * width
-            ..color = Color(color));
-    }
-  }
-
-  @override
-  bool shouldRepaint(BoardPlinth oldDelegate) => false;
 }
 
 class SculptedArmy extends CustomPainter {

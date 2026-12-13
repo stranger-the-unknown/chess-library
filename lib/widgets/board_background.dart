@@ -28,15 +28,15 @@ class BoardBackground extends StatelessWidget {
     final (light, dark) = BoardAssets.squareColors(board);
     final painter = CheckerPainter(Color(light), Color(dark));
 
-    if (BoardAssets.isFlat(board)) {
-      return CustomPaint(painter: painter, size: Size.infinite);
-    }
+    final fallback = CustomPaint(painter: painter, size: Size.infinite);
+    if (BoardAssets.isFlat(board)) return fallback;
     return Image.asset(
       BoardAssets.boardPath(board),
       fit: fit,
       filterQuality: FilterQuality.medium,
-      errorBuilder: (context, error, stack) =>
-          CustomPaint(painter: painter, size: Size.infinite),
+      frameBuilder: (context, child, frame, _) =>
+          frame == null ? fallback : child,
+      errorBuilder: (context, error, stack) => fallback,
     );
   }
 }

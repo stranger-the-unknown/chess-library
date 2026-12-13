@@ -22,6 +22,7 @@ import '../widgets/picker_panel.dart';
 import '../widgets/piece_widget.dart';
 import '../widgets/cursors.dart';
 import '../widgets/board_background.dart';
+import '../widgets/cinematic_board.dart' show TileFinish;
 
 /// Görünüm ve davranış ayarları.
 class SettingsScreen extends StatefulWidget {
@@ -167,6 +168,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onChanged: (value) => _settings.cinematic = value,
                 ),
                 if (_settings.cinematic)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(t('studio.boardModel'), style: Theme.of(context).textTheme.titleSmall),
+                      Wrap(spacing: 8, children: [
+                        for (final model in BoardModel.values)
+                          ChoiceChip(
+                            avatar: ClipOval(child: SizedBox.square(
+                              dimension: 22,
+                              child: Stack(fit: StackFit.expand, children: [
+                                BoardBackground(board: model.surface ?? _settings.boardTheme),
+                                if (model != BoardModel.current)
+                                  CustomPaint(painter: TileFinish(model)),
+                              ]),
+                            )),
+                            label: Text(switch (model) {
+                              BoardModel.current => t('studio.current'),
+                              BoardModel.walnut => t('studio.walnut'),
+                              BoardModel.palace => t('studio.palace'),
+                              BoardModel.obsidian => t('studio.obsidian'),
+                            }),
+                            selected: _settings.boardModel == model,
+                            onSelected: (_) => _settings.boardModel = model,
+                          ),
+                      ]),
+                    ]),
+                  ),
+                if (_settings.cinematic)
                   SwitchListTile(
                     secondary: const Icon(Icons.shield_rounded),
                     title: Text(t('studio.soldiers')),
@@ -183,6 +212,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           label: Text(switch (army) {
                             ArmySet.citadel => t('studio.citadel'),
                             ArmySet.ivory => t('studio.ivory'),
+                            ArmySet.fantasy => t('studio.fantasy'),
+                            ArmySet.modern => t('studio.modern'),
                             ArmySet.miniature => t('studio.miniature'),
                           }),
                           selected: _settings.army == army,

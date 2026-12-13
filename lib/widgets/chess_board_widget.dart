@@ -602,7 +602,8 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
               ]),
         )),
       ..._buildHighlights(square, scheme),
-      if (settings.showCoordinates) _buildCoordinates(square, scheme, settings),
+      if (settings.showCoordinates && !depth)
+        _buildCoordinates(square, scheme, settings),
       if (visible && !depth) ..._buildPieces(square),
     ]);
     final overlays =
@@ -622,12 +623,21 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
           squares: _marked,
           arrows: _pendingArrows,
           flipped: widget.flipped,
-          color: Color(BoardAssets.markColor(settings.boardTheme)),
+          color: Color(BoardAssets.markColor(settings.boardSurface)),
         )),
     ]);
     return IgnorePointer(
         child: Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
-      if (depth) const CustomPaint(painter: BoardPlinth()),
+      if (depth)
+        RepaintBoundary(
+          child: CustomPaint(
+            painter: BoardPlinth(
+              settings.boardModel,
+              flipped: widget.flipped,
+              coordinates: settings.showCoordinates,
+            ),
+          ),
+        ),
       depth ? camera.surface(surface) : surface,
       if (depth && visible)
         RepaintBoundary(
@@ -670,7 +680,11 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     return Positioned.fill(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(6),
-        child: BoardBackground(board: settings.boardTheme),
+        child: Stack(fit: StackFit.expand, children: [
+          BoardBackground(board: settings.boardSurface),
+          if (settings.cinematic && settings.boardModel != BoardModel.current)
+            CustomPaint(painter: TileFinish(settings.boardModel)),
+        ]),
       ),
     );
   }
@@ -719,7 +733,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     if (selected != null) {
       add(
         selected,
-        Color(BoardAssets.markColor(SettingsService.instance.boardTheme))
+        Color(BoardAssets.markColor(SettingsService.instance.boardSurface))
             .withValues(alpha: 0.55),
       );
     }

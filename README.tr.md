@@ -536,10 +536,12 @@ silmeden önce yedek al.
 
 - Oyun ekranının üstündeki **2B / 3B** düğmesi görünümü değiştirir.
   **Sinematik 3B tahta** açıkken piyadeler yürür, süvariler at sürer.
-  **Canlı ordu** altında **Kale Muhafızları**, **Fil Birliği** veya
-  **Minyatürler** seçilebilir. İlk iki sette Blender modellerinin önceden
-  çizilmiş kareleri kullanılır. Fil Birliği’nde fil taşını bir fil ve
-  binicisi temsil eder. Hamle kuralları değişmez.
+  **3B tahta modeli** ayarı 2B tahta seçimini korur. Harf ve rakamlar çerçevede
+  yer alır ve tahtayla birlikte yön değiştirir.
+  **Canlı ordu** altında Kale Muhafızları, Fil Birliği, Ejderha Diyarı,
+  Modern Ordu veya Minyatürler seçilebilir. İlk dört sette Blender modellerinin
+  önceden çizilmiş kareleri kullanılır. Fil Birliği’nde fil binicisi,
+  Ejderha Diyarı’nda elf okçu filin yerini alır. Hamle kuralları değişmez.
   Klasik 3B taşlara dönmek için ayarlarda **Canlı ordu** seçeneğini kapat.
   **Taş alma düelloları** her taş için farklı bir sahne gösterir. Bu seçeneği
   kapatırsan yürüyüşler devam eder. Hamle animasyonlarını kapatırsan ikisi

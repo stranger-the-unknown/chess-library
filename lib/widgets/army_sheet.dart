@@ -16,10 +16,12 @@ class ArmyFrames {
   void draw(Canvas canvas, engine.Piece piece, int pose, double width) {
     final row = (piece.color == engine.Color.white ? 0 : 10) + pose;
     final cell = image.width / 6;
-    final source = Rect.fromLTWH(piece.type.index * cell, row * cell, cell, cell);
+    final source =
+        Rect.fromLTWH(piece.type.index * cell, row * cell, cell, cell);
     // In Blender the boots sit 66 world units below the tile centre.
     // The wider attack is offset in the atlas to keep its tip inside the cell.
-    final x = pose == 9 ? -width * 64 / 166 : -width / 2;
+    final x =
+        pose == 9 && army != ArmySet.modern ? -width * 64 / 166 : -width / 2;
     final dest = Rect.fromLTWH(x, -width * 149 / 166, width, width);
     canvas.drawImageRect(image, source.deflate(.5), dest,
         Paint()..filterQuality = FilterQuality.medium);
@@ -84,6 +86,6 @@ class _ArmySheetState extends State<ArmySheet> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(
-      _info == null ? null : ArmyFrames(widget.army!, _info!.image));
+  Widget build(BuildContext context) => widget
+      .builder(_info == null ? null : ArmyFrames(widget.army!, _info!.image));
 }

@@ -156,6 +156,7 @@ class Encounter extends CustomPainter {
     final fade = phase(.045, .14) * (1 - phase(.84, .96));
     if (fade == 0) return;
     final type = attacker.type;
+    final modern = frames?.army == ArmySet.modern;
     final mount = type == engine.PieceType.knight;
     final tower = type == engine.PieceType.rook;
     final elephant =
@@ -211,13 +212,15 @@ class Encounter extends CustomPainter {
                     : ranged
                         ? 17
                         : -44);
-    final jump = tower
-        ? pulse(.36, .55) * 95
-        : mount
-            ? pulse(.385, .66) * 52
-            : queen
-                ? 36 * pulse(.3, .87)
-                : 0.0;
+    final jump = modern
+        ? (queen ? 26 * pulse(.23, .85) : 0.0)
+        : tower
+            ? pulse(.36, .55) * 95
+            : mount
+                ? pulse(.385, .66) * 52
+                : queen
+                    ? 36 * pulse(.3, .87)
+                    : 0.0;
     final left = Offset(x, 315 - jump);
     final counter = pulse(.18, .435);
     final approach = 302 - 18 * advance - counter * (ranged ? 54 : 43);
@@ -301,7 +304,28 @@ class Encounter extends CustomPainter {
     c.restore();
     if (ranged && spell > 0 && hit < .29) {
       final origin = left + Offset(king ? 74 : 100, king ? -141 : -98);
-      _spell(c, origin, target, spell, colour, 1 - hit / .29);
+      if (frames?.army == ArmySet.fantasy && queen) {
+        final mouth = left + const Offset(60, -103);
+        for (int i = 0; i < 20; i++) {
+          final u = i / 20 * spell;
+          final flame = Offset.lerp(mouth, target, u)! +
+              Offset(0, 14 * u * math.sin(i * 2 + t * 61));
+          glow(c, flame, 9 + 28 * u, const Color(0xeeff5417));
+          glow(c, flame, 7 + 13 * u, sun);
+        }
+      } else if (modern || (mage && frames?.army == ArmySet.fantasy)) {
+        final start = left + const Offset(25, -98);
+        final point = Offset.lerp(start, target, spell)!;
+        glow(c, point, 30, colour);
+        c.drawLine(
+            Offset.lerp(start, point, .45)!,
+            point,
+            Paint()
+              ..strokeWidth = 3
+              ..color = frost);
+      } else {
+        _spell(c, origin, target, spell, colour, 1 - hit / .29);
+      }
     }
     if (hit > 0 && hit < .64) _burst(c, target, hit / .64, colour);
     if (win > 0) {
@@ -317,8 +341,8 @@ class Encounter extends CustomPainter {
     c.restore();
   }
 
-  void _actor(Canvas c, engine.Piece piece, double step, double attack,
-      double tilt) {
+  void _actor(
+      Canvas c, engine.Piece piece, double step, double attack, double tilt) {
     final pose = switch ((attack, step)) {
       (> .68, _) => 9,
       (_, > .35) => 7,
@@ -338,7 +362,8 @@ class Encounter extends CustomPainter {
     final arc = 4 * u * (1 - u);
     final gone = Curves.easeIn.transform(((u - .7) / .3).clamp(0.0, 1.0));
     if (gone >= 1) return;
-    if (role == engine.PieceType.bishop && frames?.army != ArmySet.ivory) {
+    if (role == engine.PieceType.bishop &&
+        (frames == null || frames?.army == ArmySet.citadel)) {
       _frog(c, base, u);
       return;
     }
@@ -351,6 +376,10 @@ class Encounter extends CustomPainter {
           1 - .89 * Curves.easeOut.transform(math.min(1, u * 5))
         ),
       engine.PieceType.knight => (120 * u, -111 * arc, 4.6 * u, 1.0, 1.0),
+      engine.PieceType.queen
+          when frames?.army == ArmySet.fantasy ||
+              frames?.army == ArmySet.modern =>
+        (90 * u, -55 * arc, .8 * u, 1.0, 1.0),
       engine.PieceType.queen => (
           13 * math.sin(u * 7),
           -166 * launch,
@@ -386,7 +415,9 @@ class Encounter extends CustomPainter {
           crownLift: arc);
     }
     c.restore();
-    if (role == engine.PieceType.queen) {
+    if (role == engine.PieceType.queen &&
+        frames?.army != ArmySet.fantasy &&
+        frames?.army != ArmySet.modern) {
       final r = (108 * sy + 12) * scale;
       final bubble = Rect.fromCircle(center: centre, radius: r);
       c.drawCircle(

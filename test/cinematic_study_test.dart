@@ -169,6 +169,41 @@ void main() {
     }
   });
 
+  test('each frame labels the displayed board with high contrast', () {
+    for (final model in BoardModel.values) {
+      for (final flipped in [false, true]) {
+        final frame = BoardPlinth(model, flipped: flipped, coordinates: true);
+        expect(List.generate(8, frame.file).join(),
+            flipped ? 'hgfedcba' : 'abcdefgh');
+        expect(List.generate(8, frame.rank).join(),
+            flipped ? '12345678' : '87654321');
+        final tones = [
+          frame.ink.computeLuminance(),
+          frame.rail.computeLuminance()
+        ]..sort();
+        expect((tones.last + .05) / (tones.first + .05), greaterThan(4.5));
+      }
+    }
+  });
+
+  test('3D board, army and 2D surface persist independently', () async {
+    settings.boardTheme = 'wood2';
+    settings.cinematic = true;
+    for (final model in BoardModel.values) {
+      settings.boardModel = model;
+      settings.army =
+          model == BoardModel.palace ? ArmySet.fantasy : ArmySet.modern;
+      final expected = settings.army;
+      await pumpEventQueue();
+      await settings.load();
+      expect(settings.army, expected);
+      expect(settings.boardModel, model);
+      expect(settings.boardSurface, model.surface ?? 'wood2');
+    }
+    settings.cinematic = false;
+    expect(settings.boardSurface, 'wood2');
+  });
+
   test('perspective round trip on every square', () {
     final camera = BoardCamera(360);
     for (int i = 0; i < 64; i++) {

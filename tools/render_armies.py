@@ -1,11 +1,12 @@
 """Blender 4.3: blender -b -t 6 -P tools/render_armies.py -- citadel
-Run again with 'ivory'. Convert the PNGs to WebP with ffmpeg -i citadel.png -c:v libwebp -quality 85 citadel.webp.
+Other sets: ivory, fantasy, modern. Convert the PNGs to WebP with ffmpeg -i citadel.png -c:v libwebp -quality 85 citadel.webp.
 Columns follow PieceType. Each team gets 3 views x 3 walk poses and a strike.
 """
 import bpy
 from math import pi, cos, sin
 from mathutils import Vector as V, Matrix
 import sys
+from pathlib import Path
 
 name = sys.argv[-1]
 east = name == 'ivory'
@@ -30,6 +31,11 @@ gold, steel, iron = mat('f9b637', .6), mat('d7e6ff', .66), mat('465068', .55)
 black, skin, white, leather = map(mat, ['181520', 'df9665', 'fff2d3', '663525'])
 slate, stone, wood, grey = map(mat, ['55546b', 'd4c5a3', 'a85e32', '8392a5'])
 colors = [mat(h) for h in (['008e7e', 'a12178'] if east else ['165bdb', 'cd1931'])]
+if name == 'fantasy':
+    colors = [mat('008fd5'), mat('ce2452')]
+if name == 'modern':
+    colors = [mat('28936b'), mat('db5827')]
+    glass, amber = mat('184569', .52), mat('ffbd46')
 N = 12
 
 
@@ -93,10 +99,6 @@ def fort():
         ball(black,0,s*25,31,7,2,7)
         for x in [-4,0,4]:
             rod(wood,(x,s*27,14),(x,s*27,34),1)
-    rod(gold,(0,0,70),(0,0,109),1.5)
-    ball(gold,0,0,109,3)
-    block(cloth,-13,-3,98,14,1.8,8)
-    block(gold,-13,-5,98,2,1,6)
 
 
 def mount(elephant, stride, strike):
@@ -257,6 +259,290 @@ def model(k,step,hit):
             rod(leather,hand,(-9,-39,hip),1)
 
 
+def flying_beast(dragon, step, strike):
+    # Flight phases change the wings, feet, tail and the line of the neck.
+    body = cloth if dragon else wood
+    crest = gold if dragon else white
+    h = 52 + 4*step + 6*strike
+    ball(body, 0, 2, h, 21, 32, 21)
+    ball(crest, 0, -14, h-5, 14, 17, 16)
+    for side in (-1, 1):
+        for d in (-1, 1):
+            y = 16*d+step*side*d*7
+            foot = (15*side, y-6, 9+max(0, step*side*d)*10+strike*6)
+            knee = (17*side, y+7*d, h-22)
+            rod(body, (13*side, 16*d, h), knee, 9, 7)
+            rod(body, knee, foot, 6, 4)
+            ball(gold, *foot, 6, 8, 4)
+            for u in (-2, 2):
+                rod(white, (15*side+u, y-10, foot[2]), (15*side+u, y-18, foot[2]-3), 2, .2)
+        root = (side*13, 0, h+5)
+        elbow = (side*34, 4, h+38+step*9)
+        far = (side*(59+strike*6), 13, h+51+step*14)
+        rod(cloth, root, elbow, 7, 4)
+        rod(gold, elbow, far, 3, 1)
+        for i in range(6):
+            x = side*(30+6*i)
+            y = 34-3*i
+            tip = (x, y, h-9+4*i+step*10+strike*12)
+            if dragon:
+                p = (x, 9, h+34+i*3+step*10)
+                # Scalloped membranes and gold ribs.
+                start = len(verts)
+                verts.extend([root, elbow, far, tip, (x-side*8, y+4, tip[2]+6)])
+                face(cloth, [start+j for j in (0,1,2,3,4)])
+                if i % 2:
+                    rod(gold, p, tip, 1.6, .4)
+            else:
+                p = (side*(24+5*i), 6, h+20+5*i+step*10)
+                rod(white if i%2 else cloth, p, tip, 6, .6)
+                rod(gold, p, (tip[0], y-10, tip[2]+12), 2.8, .5)
+    tail = (0, 25, h)
+    for i in range(1, 8):
+        t = i/7
+        q = (34*sin(t*pi*.82)+step*5, 23+33*t, h-30*sin(pi*t)+t*14)
+        rod(body, tail, q, 9-8*t, 8.5-8*t)
+        tail = q
+    rod(crest, tail, V(tail)+V((-9, 0, 14)), 5, .2)
+    z = h+(35 if dragon else 28)-strike*15
+    y = -28-strike*16
+    rod(crest, (0,-14,h), (0,y,z), 16, 12)
+    ball(body if dragon else white, 0,y,z, 16,17,16)
+    if dragon:
+        ball(cloth, 0,y-15,z-4, 13,17,8)
+        ball(gold, 0,y-17,z-10-strike*5, 11,14,3)
+        for i in range(5):
+            rod(gold, (0,y+12+i*4,z-i*6), (0,y+23+i*4,z+12-i*6), 4, .3)
+    else:
+        rod(gold, (0,y-12,z), (0,y-28,z-7), 9, .4)
+    for s in (-1,1):
+        rod(crest, (s*9,y+2,z+7), (s*17,y+15,z+26), 5, .3)
+        ball(black, s*10,y-11,z+3,4)
+        ball(gold, s*10,y-14,z+3,2.2)
+
+
+def tree_keep(step, hit):
+    rod(stone, (0,0,0), (0,0,10), 30, 27)
+    for i in range(7):
+        a = i*2*pi/7
+        x, y = 22*cos(a), 22*sin(a)
+        rod(wood, (x*1.4,y*1.4,7), (0,0,38), 6, 12)
+        rod(wood, (0,0,28), (x,y,68), 10, 5)
+        ball(cloth, x,y,71+step*3, 17,16,14)
+        rod(gold, (x,y,72), (x,y,92+hit*8), 6, .2)
+        ball(gold, x*1.3,y*1.3,65,3)
+    rod(wood,(0,0,14),(0,0,74),16,11)
+    rod(gold,(0,0,42),(0,0,47),21)
+    rod(white,(0,0,47),(0,0,66),20,18)
+    ball(cloth,0,0,85,25,25,15)
+    rod(gold,(0,0,86),(0,0,116),11,.2)
+
+
+def woodland(k, step, hit):
+    if k in (1,4):
+        flying_beast(k == 4, step, hit)
+        return
+    if k == 3:
+        tree_keep(step, hit)
+        return
+    if k == 5:
+        model(k, step, hit)
+        for s in (-1,1):
+            for i in range(3):
+                p = (s*(9+5*i), 5, 86+6*i)
+                rod(gold, p, (s*(14+i*5), 5, 92+6*i), 2.6, 1.8)
+                rod(gold, p, (s*(8+5*i), 5, 97+6*i), 2, .2)
+        return
+    elf = k == 2
+    z = 70+abs(step)*2
+    for s in (-1,1):
+        y = s*(6+step*13)
+        boot = (s*9,y,5+max(0,s*step)*10)
+        rod(leather, boot,(s*7,0,46),6)
+        ball(black,*boot,6,10,5)
+        rod(gold,(s*9,y,14),(s*9,y,18),6.5)
+    form(cloth, [(0,4,24,18,16),(0,0,45,11,10),(0,0,z,17,12)])
+    ball(leather,0,0,44,15,12,4)
+    ball(gold,0,-12,44,4)
+    form(cloth,[(0,19+step*5,12,21,4),(0,8,z,15,5)])
+    ball(gold,0,15,56,4,3,10)
+    ball(skin if elf else iron,0,0,z+13,10,11,13)
+    if elf:
+        ball(white,0,5,z+17,11,10,11)
+        rod(white,(0,10,z+18),(0,17,z-10),8,3)
+        rod(leather,(-10,16,34),(12,16,78),6)
+        for i in range(3):
+            rod(gold,(8+i*4,16,73),(16+i*4,16,97),1)
+            rod(cloth,(13+i*4,16,89),(16+i*4,16,99),2)
+    else:
+        ball(cloth,0,0,z+17,12,13,9)
+        ball(black,0,-8,z+13,10,6,4)
+    for s in (-1,1):
+        ball(black if elf else gold,s*4,-11 if elf else -14,z+13,1.6)
+        rod(skin if elf else gold,(s*8,0,z+13),(s*22,5,z+(21 if elf else 31)),4,.15)
+        hand = (s*20,-15-hit*12-step*s*5,z-15+hit*13)
+        rod(cloth,(s*13,0,z-1),hand,6,4)
+        ball(gold,s*15,0,z,6,8,6)
+        ball(leather,*hand,4)
+        p = V(hand)
+        if elf and s==1:
+            tips = [p+V((0,10,d*36)) for d in (-1,1)]
+            for d,tip in zip((-1,1),tips):
+                bend=p+V((0,-5,d*19))
+                rod(gold,p,bend,2.1)
+                rod(gold,bend,tip,2,.6)
+            rod(white,*tips,.65)
+        if not elf and s==-1:
+            rod(gold,p,p+V((0,-3,0)),17)
+            ball(cloth,*(p+V((0,-4,0))),15,5,15)
+        if not elf and s==1:
+            rod(steel,p,p+V((0,-10-hit*25,40-hit*30)),4,.2,4)
+
+
+
+def wheel(x, y, z, r):
+    s = 1 if x > 0 else -1
+    rod(black, (x-5*s,y,z), (x+5*s,y,z), r, sides=16)
+    rod(iron, (x+5*s,y,z), (x+6*s,y,z), .68*r, sides=12)
+    rod(gold, (x+6*s,y,z), (x+7*s,y,z), .26*r)
+
+
+def vehicle(tank, step, hit):
+    z = 31 + abs(step)*2
+    for s in [-1,1]:
+        if tank:
+            block(black, s*29,0,15, 8,43,14)
+            block(iron, s*29,0,14, 8.2,46,10)
+            for j in range(-2,3):
+                wheel(33*s,j*17,12,9)
+            for i in range(6):
+                block(slate,s*29,-42,5+4*i+step,8,2,1)
+            block(cloth, s*29,0,z, 10,44,3)
+        else:
+            for y in [-27,27]:
+                wheel(26*s,y,15,14)
+    block(iron,0,0,z-7,26,41,8)
+    block(cloth,0,0,z,25,42,8)
+    for s in [-1,1]:
+        block(white, s*18,-42,z,5,2,3)
+        block(amber, s*18,42,z,5,2,3)
+    if tank:
+        rod(black,(0,1,z+8),(0,1,z+13),24,sides=16)
+        form(cloth,[(0,1,z+13,30,30),(0,1,z+27,23,23)],8,pi/8)
+        rod(iron,(0,4,z+27),(0,4,z+32),12)
+        rod(cloth,(0,4,z+32),(0,4,z+35),10)
+        rod(iron,(0,-19,z+20),(0,-62+9*hit,z+24),5)
+        rod(black,(0,-59+9*hit,z+24),(0,-66+9*hit,z+24),6)
+        for s in [-1,1]:
+            block(gold,s*13,-30,z+8,4,9,1)
+    else:
+        block(glass,0,5,z+19,21,22,13)
+        block(cloth,0,5,z+33,24,24,3)
+        for s in [-1,1]:
+            for y in [-17,27]:
+                block(iron,21*s,y,z+19,1.5,1.5,13)
+            block(gold,s*12,-30,z+9,3,12,1)
+        rod(iron,(0,21,z+34),(0,21,z+52),2)
+        ball(amber,0,21,z+53,7,7,5)
+        for i in range(-2,3):
+            block(black,i*4,-42,z,1.3,1,5)
+
+
+def helicopter(step, hit):
+    z = 55 + 6*step + 7*hit
+    ball(cloth,0,-8,z,25,38,22)
+    ball(glass,0,-28,z+4,23,22,17)
+    rod(iron,(0,-50,z),(0,-29,z+21),2)
+    rod(cloth,(0,15,z),(0,60,z+9),12,4)
+    rod(cloth,(0,59,z+6),(0,64,z+29),6,4)
+    block(gold,0,55,z+12,18,5,1.6)
+    for s in [-1,1]:
+        for y in [-22,8]:
+            rod(iron,(s*10,y,z-10),(s*20,y,z-30),2)
+        rod(black,(s*20,-37,z-30),(s*20,19,z-30),3)
+        rod(black,(s*20,-37,z-30),(s*20,-43,z-25),3)
+        ball(amber,s*22,-11,z+8,4)
+    rod(iron,(0,0,z+17),(0,0,z+32),4)
+    for i in range(4):
+        angle=i*pi/2+.36+.7*step+hit
+        v = V((cos(angle),sin(angle),0))
+        p = V((0,0,z+32))
+        rod(black,p,p+v*60,3.5,4)
+        rod(gold,p+v*58,p+v*64,4)
+    ball(cloth,0,0,z+34,6)
+
+
+def modern(k, step, hit):
+    if k in (1,3):
+        vehicle(k == 3, step, hit)
+        return
+    if k == 4:
+        helicopter(step, hit)
+        return
+    chief, medic = k==5, k==2
+    z = 69+abs(step)*2
+    jacket = cloth if not medic else white
+    for s in [-1,1]:
+        leg = (s*9, s*(4+step*14), 5+max(0,step*s)*11)
+        rod(iron,leg,(s*7,0,44),6,7)
+        ball(black,leg[0],leg[1]-3,leg[2],6,10,5)
+        rod(black,leg,V(leg)+V((0,0,10)),6.5)
+    form(jacket,[(0,0,36,15,11),(0,0,51,13,10),(0,0,z,18,11)],10)
+    ball(black,0,0,44,15,12,4)
+    block(gold,0,-12,44,3,1.5,2)
+    if chief:
+        for s in [-1,1]:
+            rod(gold,(s*11,-9,z),(0,-12,z-14),1.5)
+            block(gold,s*15,0,z,7,8,2)
+        for h in (51,55,59):
+            ball(gold,0,-11,h,1.5)
+        for y in [-10,11]:
+            block(gold,0,y,z-7,7,1.2,1.4)
+    else:
+        block(iron,0,10,z-12,13,7,15)
+        block(cloth,0,16,z-11,12,4,13)
+        block(cloth,0,-10,z-9,11,3,9)
+        for y in [-14,21]:
+            if medic:
+                block(white,0,y,z-10,2,1,7)
+                block(white,0,y,z-10,7,1,2)
+            else:
+                for i in range(2):
+                    for s in (-1,1):
+                        rod(gold,(s*6,y,z-5-i*5),(0,y,z-9-i*5),1.25)
+    h=z+13
+    ball(skin,0,0,h,10,10,11)
+    if chief:
+        ball(iron,0,0,h+6,13,13,4)
+        ball(cloth,0,0,h+10,15,14,5)
+        ball(black,0,-9,h+4,12,8,2)
+        ball(gold,0,-13,h+10,3)
+        for s in (-1,1):
+            ball(black,s*4,-9,h,2)
+    else:
+        ball(cloth,0,0,h+5,13,13,10)
+        ball(black,0,0,h+1,13,14,4)
+        ball(glass,0,-9,h,11,7,4)
+        for s in (-1,1):
+            ball(iron,s*11,0,h,3,6,7)
+        if medic:
+            block(white,0,0,h+11,3,12,2)
+    for s in (-1,1):
+        p=(s*21,-7-s*step*10-14*hit,z-20+hit*19)
+        rod(jacket,(s*15,0,z-3),p,6,4)
+        ball(black,*p,4)
+        if chief:
+            block(gold,s*17,-1,z,6,7,2)
+        if medic and s==1:
+            block(cloth,23,p[1],p[2]-9,6,12,8)
+            block(white,29,p[1],p[2]-9,1,2,6)
+            block(white,29,p[1],p[2]-9,1,6,2)
+        elif not medic and s==1:
+            rod(black,p,V(p)+V((0,-5,19)),3.8)
+            rod(iron,V(p)+V((0,-5,18)),V(p)+V((0,-6,28)),.9)
+
+
+
 # Lay out each action on the camera plane so adjacent sprites cannot overlap.
 pitch=.30
 tile=166
@@ -265,13 +551,18 @@ for row in range(20):
     cloth=colors[team]
     for k in range(6):
         verts,faces,ids_mat=[],[],[]
-        model(k,[0,1,-1][pose%3],int(pose==9))
-        angle=.86 if k==1 or (east and k==2) else .22
-        yaw=[-angle,pi-angle,1.34,1.34][pose//3]
+        builder = {'fantasy': woodland, 'modern': modern}.get(name, model)
+        builder(k,[0,1,-1][pose%3],int(pose==9))
+        # Board poses face along the files. Only duels use the side camera.
+        yaw=[0,pi,1.34,1.34][pose//3]
         scale=[1.05,.94,.89 if east else 1.19,1.17,1.19,1.17][k]
+        if name == 'fantasy':
+            scale = [1.05, 1.0, 1.22, 1.15, 1.09, 1.17][k]
+        elif name == 'modern':
+            scale = [1.12, 1.20, 1.2, 1.2, 1.19, 1.32][k]
         rot=Matrix.Rotation(yaw,3,'Z')
         offset=(9.5-row)*tile-66
-        origin=V(((k-2.5)*tile-(19 if pose==9 else 0),offset*sin(pitch),offset*cos(pitch)))
+        origin=V(((k-2.5)*tile-(19 if pose==9 and name != 'modern' else 0),offset*sin(pitch),offset*cos(pitch)))
         mesh=bpy.data.meshes.new('unit')
         mesh.from_pydata([origin+rot@V(p)*scale for p in verts],[],faces)
         for m in mats:
@@ -305,5 +596,5 @@ scene.render.resolution_x=6*192
 scene.render.resolution_y=20*192
 scene.render.resolution_percentage=100
 scene.view_settings.view_transform='Khronos PBR Neutral'
-scene.render.filepath=bpy.path.abspath(f'//{name}.png')
+scene.render.filepath=str(Path.cwd() / f'{name}.png')
 bpy.ops.render.render(write_still=True)
