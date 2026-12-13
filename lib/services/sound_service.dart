@@ -54,6 +54,10 @@ class SoundService {
   static const _clash = '3d-clash';
   static const _impact = '3d-impact';
 
+  static const _robe = '3d-robe';
+  static const _tread = '3d-tread';
+  static const _elf = '3d-elf';
+  static const _hover = '3d-hover';
   static const _steel = '3d-steel';
   static const _sand = '3d-sand';
   static const _leaves = '3d-leaves';
@@ -92,6 +96,10 @@ class SoundService {
     _drone,
     _clash,
     _impact,
+    _robe,
+    _tread,
+    _elf,
+    _hover,
     _steel,
     _sand,
     _leaves,
@@ -287,21 +295,28 @@ class SoundService {
     final fantasy = army == ArmySet.fantasy;
     final elephant = army == ArmySet.ivory && piece == 'B';
     if (!san.contains('x')) {
-      if (army == null || army == ArmySet.miniature) return moveSelf;
+      if (army == null) return moveSelf;
+      if (piece == 'B') {
+        return switch (army) {
+          ArmySet.ivory => _tread,
+          ArmySet.fantasy => _elf,
+          ArmySet.modern => _hover,
+          ArmySet.citadel || ArmySet.miniature => _robe,
+        };
+      }
+      if (army == ArmySet.miniature) {
+        return const ['K', 'Q', 'N', 'R'].contains(piece) ? moveSelf : _steel;
+      }
       if (modern) {
         return switch (piece) {
-          'B' || 'Q' || 'R' || 'N' => _drive,
+          'Q' || 'R' || 'N' => _drive,
           _ => _march,
         };
       }
       if (fantasy && (piece == 'N' || piece == 'Q')) return _wings;
       if (piece == 'N') return _gallop;
       if (piece == 'R') return _roll;
-      if (piece == 'K' ||
-          piece == 'Q' ||
-          (piece == 'B' && !elephant && !fantasy)) {
-        return _glide;
-      }
+      if (piece == 'K' || piece == 'Q') return _glide;
       if (fantasy) return _leaves;
       return army == ArmySet.ivory ? _sand : _steel;
     }

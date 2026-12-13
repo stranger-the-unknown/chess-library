@@ -11,7 +11,8 @@ import numpy as np
 
 RATE = 44100
 ROOT = Path(__file__).resolve().parents[2] / 'assets' / 'sounds'
-STEPS = ('march', 'steel', 'sand', 'leaves', 'wings', 'glide', 'roll', 'drive', 'gallop')
+WALKS = ('march', 'steel', 'sand', 'leaves', 'robe', 'tread', 'elf', 'hover')
+STEPS = WALKS + ('wings', 'glide', 'roll', 'drive', 'gallop')
 APPROACH = ('armor', 'guard', 'scout', 'infantry', 'rider', 'spell', 'elephant',
             'dragon', 'tracks', 'rotor', 'drone', 'bow', 'charge')
 CONTACT = ('take', 'clash', 'impact', 'check')
@@ -53,26 +54,36 @@ class Cue:
         self.sound(at, .08, freq*2.45, level*.48, decay=54)
         self.sound(at, .07, 1450, level*.8, band=850, decay=63)
 
-    def march(self):
-        # Keep the original two boot strikes and wooden landing, but match
-        # their loudness to the other three armies.
-        rng = np.random.default_rng(43)
-        for at in (0, .185):
-            for offset, duration, start, end, cutoff, decay, gain in [
-                    (0, .21, 150, 62, 820, 13, .39),
-                    (.02, .14, 840, 510, 3600, 17, .09)]:
-                t = np.arange(round(duration * RATE)) / RATE
-                f = np.fft.rfftfreq(len(t), 1 / RATE)
-                noise = np.fft.rfft(rng.normal(size=t.size)) / (1 + (f/cutoff)**3)
-                y = np.fft.irfft(noise * f / (f + 50), n=t.size)
-                phase = 2*np.pi*np.cumsum(start + (end-start)*t/duration) / RATE
-                env = np.minimum(1, t/.004) * np.exp(-t*decay)
-                env *= np.minimum(1, (duration-t)/.05)
-                self.mix(at+offset, (y/(y.std()*2.7) + .27*np.sin(phase))*env, gain)
-        with wave.open(str(ROOT / 'wav' / 'move-self.wav')) as src:
-            y = np.frombuffer(src.readframes(src.getnframes()), '<i2').astype(float)
-        self.mix(.185, y / abs(y).max(), .34)
-        self.samples = np.tanh(self.samples * 1.65)
+    def walk(self, name):
+        # Round heel-to-toe contacts. No metallic ringing or sharp clicks.
+        s = self.sound
+        if name == 'hover':
+            s(.01, .36, 324, .33, band=114, pulse=36)
+            s(.03, .32, 510, .09, band=155)
+            return
+        if name == 'robe':
+            s(.005, .33, 490, .31, band=210)
+            s(.18, .16, 267, .11, end=199)
+            return
+        # Step spacing, body resonance, and the soft texture of the surface.
+        gap, body, texture, width = {
+            'steel': (.174, 279, 615, 193),
+            'sand': (.184, 242, 485, 228),
+            'leaves': (.153, 305, 810, 290),
+            'march': (.185, 206, 405, 149),
+            'tread': (.213, 166, 308, 106),
+            'elf': (.159, 344, 695, 247),
+        }[name]
+        for at, pitch, gain in [(.006, 1, .86), (gap, .91, 1)]:
+            s(at, .117, body*pitch, .14*gain, end=body*pitch*.69)
+            s(at, .092, body*1.35, .33*gain, band=118)
+            s(at+.029, .136, texture, .17*gain, band=width)
+            if name == 'march':
+                s(at+.064, .069, 312, .16, band=114)
+            if name == 'tread':
+                s(at+.023, .16, 232, .19, band=58)
+        if name == 'elf':
+            s(.045, .292, 528, .17, band=195)
 
     def steps(self, material, start=0):
         for at, f in [(start, 217), (start+.174, 189)]:
@@ -112,10 +123,8 @@ class Cue:
         s = self.sound
         if name in CONTACT:
             self.contact(name)
-        elif name == 'march':
-            self.march()
-        elif name in ('steel', 'sand', 'leaves'):
-            self.steps(name)
+        elif name in WALKS:
+            self.walk(name)
         elif name in ('armor', 'guard', 'scout', 'infantry'):
             self.steps(dict(armor='steel', guard='sand', scout='leaves',
                             infantry='boots')[name])
@@ -173,7 +182,8 @@ class Cue:
         # Match the strongest 80 ms across sparse and sustained sounds.
         power = np.cumsum(y*y)
         rms = np.sqrt(max(power[3528:] - power[:-3528]) / 3528)
-        y *= min(.83 / abs(y).max(), (.153 if name in CONTACT else .123) / rms)
+        level = .073 if name in WALKS else .153 if name in CONTACT else .123
+        y *= min(.83 / abs(y).max(), level / rms)
         wav = ROOT / 'wav' / ('3d-' + name + '.wav')
         with wave.open(str(wav), 'wb') as out:
             out.setparams((1, 2, RATE, 0, 'NONE', 'not compressed'))
@@ -185,6 +195,6 @@ class Cue:
 if __name__ == '__main__':
     for name in STEPS + APPROACH + CONTACT:
         cue = Cue(name, .99 if name in APPROACH else .46 if name == 'check' else
-                  .32 if name in CONTACT else .41)
+                  .32 if name in CONTACT else .40 if name in WALKS else .41)
         cue.compose(name)
         cue.write(name)

@@ -575,6 +575,54 @@ void main() {
     expect(settings.playDuels, isFalse);
   });
 
+  for (final flipped in [false, true]) {
+    for (final duel in [false, true]) {
+      testWidgets('en passant keeps both victims on their rank, flipped=$flipped duel=$duel',
+          (tester) async {
+        settings.cinematic = true;
+        settings.duels = duel;
+        await warmArmy(tester, settings.army);
+        for (final (fen, uci, victim) in [
+          ('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2', 'e5d6', 'd5'),
+          ('4k3/8/8/8/3Pp3/8/8/4K3 b - d3 0 2', 'e4d3', 'd4'),
+        ]) {
+          final game = engine.ChessGame.fromFen(fen);
+          final move = game.moveFromUci(uci)!;
+          final square = engine.Position.fromAlgebraic(victim);
+          final pawn = game.pieceAt(square);
+          Future<void> show(engine.ChessMove? lastMove) =>
+              tester.pumpWidget(MaterialApp(home: ChessBoardWidget(
+                  game: game, lastMove: lastMove, flipped: flipped)));
+          await show(null);
+          game.makeMove(move);
+          await show(move);
+          await tester.pump(const Duration(milliseconds: 60));
+          final army = tester.widget<CustomPaint>(find.byWidgetPredicate(
+              (w) => w is CustomPaint && w.painter is SculptedArmy)).painter! as SculptedArmy;
+          expect(army.capture?.piece, same(pawn));
+          expect(army.duel, duel);
+          // Inspect actual canvas origins before the cutaway, not just game data.
+          final canvas = TestRecordingCanvas();
+          army.paint(canvas, const Size.square(400));
+          final origins = canvas.invocations
+              .where((call) => call.invocation.memberName == #translate)
+              .map((call) => call.invocation.positionalArguments);
+          List<double> projected(engine.Position p) {
+            final point = BoardCamera(400, settings.boardAngle).project(Offset(
+                ((flipped ? 7 - p.col : p.col) + .5) * 50,
+                ((flipped ? 7 - p.row : p.row) + .77) * 50));
+            return [point.dx, point.dy];
+          }
+          expect(origins, contains(equals(projected(square))));
+          expect(origins, isNot(contains(equals(projected(move.to)))));
+          await tester.pumpAndSettle();
+          expect(game.pieceAt(square), isNull);
+          expect(game.pieceAt(move.to)?.type, engine.PieceType.pawn);
+        }
+      });
+    }
+  }
+
   testWidgets('capture duel finishes and can be disabled', (tester) async {
     settings.cinematic = true;
     const pace = Duration(milliseconds: 500);

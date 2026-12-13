@@ -24,6 +24,10 @@ import 'army_test_helper.dart';
 /// kendisi öykünücüde denendi (bkz. sürüm notu).
 
 const _names = [
+  '3d-robe',
+  '3d-tread',
+  '3d-elf',
+  '3d-hover',
   '3d-steel',
   '3d-sand',
   '3d-leaves',
@@ -210,6 +214,17 @@ void main() {
       '3d-steel', '3d-armor', '3d-sand', '3d-guard',
       '3d-leaves', '3d-scout', '3d-march', '3d-infantry',
     ]);
+  });
+
+  test('fil yürüyüşü piyondan ve alma sesinden bağımsız', () async {
+    final settings = SettingsService.instance;
+    settings.cinematic = true;
+    for (final army in ArmySet.values) {
+      settings.army = army;
+      SoundService.instance.playForSan('Bc4');
+    }
+    await Future<void>.delayed(Duration.zero);
+    expect(played(), ['3d-robe', '3d-tread', '3d-elf', '3d-hover', '3d-robe']);
   });
 
   test('düellosuz şah çekerek alma tek ses, mat ve körleme ayrı', () async {

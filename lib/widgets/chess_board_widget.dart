@@ -136,7 +136,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
   /// uçarken kayboluyordu.
   int _animationRun = 0;
   engine.Piece? _animatingPiece;
-  engine.Piece? _captured;
+  ({engine.Piece piece, engine.Position square})? _capture;
   engine.Piece? _attacker;
   bool _duel = false;
   bool _impactPending = false;
@@ -199,15 +199,18 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
         final run = ++_animationRun;
         final settings = SettingsService.instance;
         _attacker = before[current.from.index] ?? piece;
-        _captured = before[current.to.index];
-        // En passant leaves the target square empty.
+        // The victim of en passant stays on its original rank until contact.
+        var square = current.to;
         if (_attacker!.type == engine.PieceType.pawn &&
-            current.to.col != current.from.col) {
-          _captured ??= before[current.from.row * 8 + current.to.col];
+            current.to.col != current.from.col &&
+            before[current.to.index] == null) {
+          square = engine.Position(current.from.row, current.to.col);
         }
-        _duel = settings.playDuels &&
-            _captured != null &&
-            _captured!.color != piece.color;
+        final victim = before[square.index];
+        _capture = victim != null && victim.color != piece.color
+            ? (piece: victim, square: square)
+            : null;
+        _duel = settings.playDuels && _capture != null;
         _impactPending = _duel && settings.soundEnabled;
         _animation.duration = _duel
             ? SettingsService.duelTime
@@ -727,7 +730,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
           move: _animatingMove,
           dragFrom: _dragFrom,
           pointer: _dragPosition,
-          captured: _captured,
+          capture: _animatingMove == null ? null : _capture,
           duel: _duel,
         ))),
       depth ? camera.surface(overlays) : overlays,
@@ -737,7 +740,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
                 painter: Encounter(
           attacker: _attacker!,
           frames: frames,
-          defender: _captured!,
+          defender: _capture!.piece,
           motion: _animation,
         ))),
     ]));

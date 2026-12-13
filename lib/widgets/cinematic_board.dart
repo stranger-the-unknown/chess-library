@@ -62,7 +62,7 @@ class SculptedArmy extends CustomPainter {
     required this.move,
     required this.dragFrom,
     required this.pointer,
-    required this.captured,
+    required this.capture,
     required this.duel,
     required this.soldiers,
     this.frames,
@@ -77,7 +77,7 @@ class SculptedArmy extends CustomPainter {
   final engine.ChessMove? move;
   final engine.Position? dragFrom;
   final Offset? pointer;
-  final engine.Piece? captured;
+  final ({engine.Piece piece, engine.Position square})? capture;
   final bool duel;
   final bool soldiers;
   final ArmyFrames? frames;
@@ -158,17 +158,18 @@ class SculptedArmy extends CustomPainter {
             : .5 + .5 * ((motion.value - .8) / .2).clamp(0.0, 1.0);
     for (int i = 0; i < 64; i++) {
       final index = flipped ? 63 - i : i;
+      // Draw the captured piece in depth order, even if its square is
+      // empty after the move. During a duel remove it behind the cutaway.
+      if (index == capture?.square.index) {
+        if (duel ? motion.value < Encounter.contact : t < .78) {
+          draw(capture!.piece, origin(capture!.square),
+              zoom: duel ? 1 : 1 - Curves.easeIn.transform(t / .78));
+        }
+      }
       final piece = game.board[index];
       if (piece == null) continue;
       final pos = engine.Position.fromIndex(index);
-      if (pos == dragFrom) continue;
-      if (pos == dest) {
-        if (captured != null && t < .78) {
-          draw(captured!, origin(pos),
-              zoom: 1 - Curves.easeIn.transform(t / .78));
-        }
-        continue;
-      }
+      if (pos == dragFrom || pos == dest) continue;
       draw(piece, origin(pos), ready: pos == selected);
     }
     if (dest != null && dest != dragFrom) {
@@ -185,9 +186,9 @@ class SculptedArmy extends CustomPainter {
                 (piece.type == engine.PieceType.knight
                     ? .50
                     : (soldiers ? 0 : .22)));
-        if (captured != null && t > .58) {
+        if (capture != null && t > .58) {
           final progress = (t - .58) / .42;
-          final hit = c.project(end);
+          final hit = c.project(origin(capture!.square));
           final spark = Paint()
             ..strokeWidth = cell * .035
             ..strokeCap = StrokeCap.round
