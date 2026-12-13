@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:chess_pgn_reader/l10n/app_strings.dart';
 import 'package:chess_pgn_reader/models/chess_engine.dart' as engine;
 import 'package:chess_pgn_reader/models/puzzle.dart';
+import 'package:chess_pgn_reader/models/opening.dart';
+import 'package:chess_pgn_reader/screens/openings/opening_study_screen.dart';
 import 'package:chess_pgn_reader/models/video_title.dart';
 import 'package:chess_pgn_reader/screens/game_screen.dart';
 import 'package:chess_pgn_reader/screens/puzzles/puzzle_solve_screen.dart';
@@ -204,7 +206,8 @@ void main() {
     expect(settings.boardSurface, 'wood2');
   });
 
-  test('all gallery boards keep independent surfaces and readable rails', () async {
+  test('all gallery boards keep independent surfaces and readable rails',
+      () async {
     settings.cinematic = true;
     settings.boardTheme = 'wood2';
     for (final name in BoardAssets.boards) {
@@ -212,8 +215,11 @@ void main() {
       expect(settings.boardSurface, name);
       final frame = BoardPlinth(BoardModel.gallery,
           surface: name, flipped: false, coordinates: true);
-      expect(BoardAssets.contrastRatio(frame.rail.toARGB32(), frame.ink.toARGB32()),
-          greaterThanOrEqualTo(4.5), reason: name);
+      expect(
+          BoardAssets.contrastRatio(
+              frame.rail.toARGB32(), frame.ink.toARGB32()),
+          greaterThanOrEqualTo(4.5),
+          reason: name);
     }
     await pumpEventQueue();
     await settings.load();
@@ -228,12 +234,190 @@ void main() {
       settings.boardModel = model;
       for (final visible in [true, false]) {
         settings.showCoordinates = visible;
-        await tester.pumpWidget(MaterialApp(home: ChessBoardWidget(
-            game: engine.ChessGame(), flipped: true)));
+        await tester.pumpWidget(MaterialApp(
+            home: ChessBoardWidget(game: engine.ChessGame(), flipped: true)));
         final frame = tester.widget<CustomPaint>(find.byWidgetPredicate(
             (w) => w is CustomPaint && w.painter is BoardPlinth));
         expect((frame.painter as BoardPlinth).coordinates, visible);
       }
+    }
+  });
+
+  test('camera, coordinate layout and feedback switches are persisted',
+      () async {
+    settings.boardAngle = BoardAngle.steep;
+    settings.coordinateStyle = CoordinateStyle.simple;
+    settings.highlightSelected = false;
+    settings.highlightTarget = false;
+    await pumpEventQueue();
+    await settings.load();
+    expect(settings.boardAngle, BoardAngle.steep);
+    expect(settings.coordinateStyle, CoordinateStyle.simple);
+    expect(settings.highlightSelected, isFalse);
+    expect(settings.highlightTarget, isFalse);
+    expect(
+        CoordinateStyle.values, [CoordinateStyle.real, CoordinateStyle.simple]);
+  });
+
+  for (final angle in BoardAngle.values) {
+    for (final flipped in [false, true]) {
+      test('rails and 64 hit points: $angle flipped=$flipped', () {
+        final camera = BoardCamera(360, angle);
+        for (var i = 0; i < 64; i++) {
+          final p = Offset(i % 8 + .5, i ~/ 8 + .5) * 45;
+          expect((p - camera.unproject(camera.project(p))).distance,
+              lessThan(.001));
+        }
+        for (final style in CoordinateStyle.values) {
+          final rail = BoardPlinth(BoardModel.current,
+              flipped: flipped, angle: angle, style: style, coordinates: true);
+          final marks = rail.labels(camera).toList();
+          final real = style == CoordinateStyle.real;
+          expect(marks, hasLength(real ? 32 : 16));
+          final files = flipped ? 'hgfedcba' : 'abcdefgh';
+          final ranks = flipped ? '12345678' : '87654321';
+          for (var i = 0; i < 8; i++) {
+            final mid = (i + .5) * 45;
+            final bottom = camera.project(Offset(mid, 360));
+            final right = camera.project(Offset(360, mid));
+            final file = marks.singleWhere(
+                (m) => m.text == files[i] && m.center.dy > bottom.dy);
+            final rank = marks.singleWhere(
+                (m) => m.text == ranks[i] && m.center.dx > right.dx);
+            expect(file.center.dx, closeTo(bottom.dx, .001));
+            expect(rank.center.dy, closeTo(right.dy, .001));
+            expect(file.opposite, isFalse);
+            expect(rank.opposite, real);
+            if (real) {
+              final top = camera.project(Offset(mid, 0));
+              final left = camera.project(Offset(0, mid));
+              expect(
+                  marks
+                      .singleWhere(
+                          (m) => m.text == files[i] && m.center.dy < top.dy)
+                      .opposite,
+                  isTrue);
+              expect(
+                  marks
+                      .singleWhere(
+                          (m) => m.text == ranks[i] && m.center.dx < left.dx)
+                      .opposite,
+                  isFalse);
+            }
+          }
+          expect(
+              BoardPlinth(BoardModel.current,
+                      flipped: flipped, style: style, coordinates: false)
+                  .labels(camera),
+              isEmpty);
+        }
+      });
+
+      testWidgets('touch pick and drag $angle flipped=$flipped',
+          (tester) async {
+        settings.cinematic = true;
+        settings.boardAngle = angle;
+        final game = engine.ChessGame();
+        if (flipped) game.makeMove(game.moveFromUci('e2e4')!);
+        String? move;
+        await open(
+            tester,
+            ChessBoardWidget(
+                game: game, flipped: flipped, onMove: (m) => move = m.uci));
+        final rect = tester.getRect(find.byType(ChessBoardWidget));
+        final cam = BoardCamera(rect.width, angle);
+        Offset at(double row) =>
+            rect.topLeft +
+            cam.project(Offset(flipped ? 3.5 : 4.5, row) * (rect.width / 8));
+        // Start just above the pawn's tile, on the projecting helmet.
+        await tester.tapAt(at(5.96));
+        await tester.pump();
+        final army = find.byWidgetPredicate(
+            (w) => w is CustomPaint && w.painter is SculptedArmy);
+        SculptedArmy painted() =>
+            tester.widget<CustomPaint>(army).painter as SculptedArmy;
+        expect(painted().selected?.index, flipped ? 12 : 52);
+        await tester.tapAt(at(4.5));
+        await tester.pump();
+        expect(move, flipped ? 'e7e5' : 'e2e4');
+        move = null;
+        settings.highlightSelected = false;
+        final drag = await tester.startGesture(at(6.5));
+        await drag.moveTo(at(4.5));
+        await tester.pump();
+        expect(painted().selected, isNull);
+        expect(painted().touchDrag, isTrue);
+        expect(find.byKey(const Key('drag-target')), findsOneWidget);
+        settings.highlightTarget = false;
+        await tester.pump();
+        expect(find.byKey(const Key('drag-target')), findsNothing);
+        await drag.up();
+        await tester.pump();
+        expect(move, flipped ? 'e7e5' : 'e2e4');
+      });
+    }
+  }
+
+  testWidgets('full screen keeps the black position and closes before the game',
+      (tester) async {
+    settings.cinematic = true;
+    await open(tester,
+        const GameScreen(uciMoves: ['e2e4', 'e7e5'], startFlipped: true));
+    final original = tester.getSize(find.byType(ChessBoardWidget));
+    await menu(tester, 'studio.full');
+    expect(find.byType(AppBar), findsNothing);
+    expect(board(tester).flipped, isTrue);
+    expect(tester.getSize(find.byType(ChessBoardWidget)).width,
+        greaterThan(original.width));
+    await tester.tap(find.byTooltip(t('studio.camera')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(
+        CheckedPopupMenuItem<BoardAngle>, t('studio.steep')));
+    await tester.pumpAndSettle();
+    expect(settings.boardAngle, BoardAngle.steep);
+    await tester.tap(find.byTooltip(t('game.forward')));
+    await tester.pumpAndSettle();
+    expect(board(tester).lastMove?.uci, 'e2e4');
+    tester.view.physicalSize = const Size(700, 320);
+    await tester.pumpAndSettle();
+    expect(
+        tester.getSize(find.byType(ChessBoardWidget)), const Size.square(320));
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(board(tester).lastMove?.uci, 'e2e4');
+    expect(board(tester).flipped, isTrue);
+  });
+
+  testWidgets('full screen opens and closes in openings and puzzles',
+      (tester) async {
+    settings.cinematic = true;
+    final puzzle =
+        Puzzle(id: 'p', fen: engine.ChessGame().fen, solution: ['e2e4']);
+    for (final screen in [
+      OpeningStudyScreen(
+          opening: Opening(
+              id: 'o',
+              eco: 'C20',
+              family: 'X',
+              variation: 'Y',
+              uciMoves: const ['e2e4'],
+              sanMoves: const ['e4'],
+              custom: true)),
+      PuzzleSolveScreen(
+          collection: PuzzleCollection(id: 'c', name: 'X', puzzles: [puzzle]),
+          puzzles: [puzzle],
+          initialIndex: 0),
+    ]) {
+      await open(tester, screen);
+      final fen = board(tester).game.fen;
+      await menu(tester, 'studio.full');
+      expect(board(tester).game.fen, fen);
+      await tester.tap(find.byTooltip(t('studio.leave')));
+      await tester.pumpAndSettle();
+      expect(board(tester).game.fen, fen);
     }
   });
 

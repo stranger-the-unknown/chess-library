@@ -3,7 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import '../models/chess_engine.dart' as engine;
-import '../services/settings_service.dart' show ArmySet, BoardModel, BoardAssets;
+import '../services/settings_service.dart'
+    show ArmySet, BoardModel, BoardAssets, BoardAngle, CoordinateStyle;
 import 'army_sheet.dart';
 
 part 'board_model.dart';
@@ -13,12 +14,18 @@ part 'soldiers.dart';
 /// Coordinates in the original square board remain the source of truth for
 /// the texture, hints, arrows, recording and hit tests.
 class BoardCamera {
-  BoardCamera(this.size);
-  final double size;
-  static const _depth = .16;
-  static const _width = .82;
-  static const _height = .73;
-  static const _center = .51;
+  BoardCamera._(
+      this.size, this._depth, this._width, this._height, this._center);
+
+  // Keep both rails and the back rank inside the square viewport.
+  factory BoardCamera(double size, [BoardAngle angle = BoardAngle.normal]) =>
+      switch (angle) {
+        BoardAngle.steep => BoardCamera._(size, .04, .875, .80, .502),
+        BoardAngle.normal => BoardCamera._(size, .16, .82, .73, .51),
+        BoardAngle.cinematic => BoardCamera._(size, .245, .778, .63, .51),
+      };
+
+  final double size, _depth, _width, _height, _center;
 
   Matrix4 get plane => Matrix4.identity()
     ..setEntry(0, 0, _width)
@@ -59,6 +66,8 @@ class SculptedArmy extends CustomPainter {
     required this.duel,
     required this.soldiers,
     this.frames,
+    this.angle = BoardAngle.normal,
+    this.touchDrag = false,
     required this.selected,
   }) : super(repaint: motion);
 
@@ -72,12 +81,14 @@ class SculptedArmy extends CustomPainter {
   final bool duel;
   final bool soldiers;
   final ArmyFrames? frames;
+  final BoardAngle angle;
+  final bool touchDrag;
   final engine.Position? selected;
 
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width;
-    final c = BoardCamera(s);
+    final c = BoardCamera(s, angle);
     final cell = s / 8;
     Offset origin(engine.Position pos) => Offset(
           ((flipped ? 7 - pos.col : pos.col) + .5) * cell,
@@ -108,9 +119,14 @@ class SculptedArmy extends CustomPainter {
         if (sheet != null) {
           final stance = facing > 0 ? 3 : 0;
           const strides = [0, 1, 0, 2];
-          final pose = ready ? 1 : run ? strides[(walk * 8).floor() % 4] : 0;
+          final pose = ready
+              ? 1
+              : run
+                  ? strides[(walk * 8).floor() % 4]
+                  : 0;
           canvas.translate(0, -.035 * stride.abs() * math.sin(phase).abs());
-          sheet.draw(canvas, piece, stance + pose, zoom * (ready ? 1.24 : 1.08));
+          sheet.draw(
+              canvas, piece, stance + pose, zoom * (ready ? 1.24 : 1.08));
           canvas.restore();
           return;
         }
@@ -187,7 +203,13 @@ class SculptedArmy extends CustomPainter {
     if (dragFrom != null && pointer != null) {
       final piece = game.pieceAt(dragFrom!);
       if (piece != null) {
-        draw(piece, c.unproject(pointer!), lift: .14, zoom: 1.17, ready: true);
+        final at = c.unproject(pointer!);
+        // Lift the figure, keeping its shadow and drop point under the finger.
+        final unit = cell * c.scale(at.dy);
+        final lift = touchDrag
+            ? math.min(.85, math.max(.0, pointer!.dy / unit - 1.04))
+            : .14;
+        draw(piece, at, lift: lift, zoom: 1.17, ready: true);
       }
     }
   }

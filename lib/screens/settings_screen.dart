@@ -171,6 +171,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(t('studio.camera'), style: Theme.of(context).textTheme.titleSmall),
+                      Wrap(spacing: 8, children: [
+                        for (final angle in BoardAngle.values)
+                          ChoiceChip(
+                            label: Text(angle.label),
+                            selected: _settings.boardAngle == angle,
+                            onSelected: (_) => _settings.boardAngle = angle,
+                          ),
+                      ]),
+                      const SizedBox(height: 8),
                       Text(t('studio.boardModel'), style: Theme.of(context).textTheme.titleSmall),
                       Wrap(spacing: 8, children: [
                         for (final model in BoardModel.values)
@@ -249,6 +259,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   value: _settings.showCoordinates,
                   onChanged: (value) => _settings.showCoordinates = value,
                 ),
+                if (_settings.cinematic && _settings.showCoordinates)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(t('studio.style'), style: Theme.of(context).textTheme.titleSmall),
+                      Wrap(spacing: 8, children: [
+                        for (final style in CoordinateStyle.values)
+                          ChoiceChip(
+                            label: Text(style.label),
+                            selected: _settings.coordinateStyle == style,
+                            onSelected: (_) => _settings.coordinateStyle = style,
+                          ),
+                      ]),
+                    ]),
+                  ),
                 SwitchListTile(
                   secondary: const Icon(Icons.north_east_rounded),
                   title: Text(t('settings.engineArrows')),
@@ -267,6 +292,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: Text(t('settings.lastMove')),
                   value: _settings.highlightLastMove,
                   onChanged: (value) => _settings.highlightLastMove = value,
+                ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.touch_app_outlined),
+                  title: Text(t('studio.selection')),
+                  value: _settings.highlightSelected,
+                  onChanged: (value) => _settings.highlightSelected = value,
+                ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.center_focus_strong_rounded),
+                  title: Text(t('studio.target')),
+                  value: _settings.highlightTarget,
+                  onChanged: (value) => _settings.highlightTarget = value,
                 ),
                 SwitchListTile(
                   secondary: const Icon(Icons.animation_rounded),
@@ -855,8 +892,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     return CustomPaint(
                                       painter: BoardPlinth(BoardModel.gallery,
                                           surface: name, flipped: false,
+                                          angle: _settings.boardAngle,
+                                          style: _settings.coordinateStyle,
                                           coordinates: _settings.showCoordinates),
-                                      child: BoardCamera(box.maxWidth).surface(
+                                      child: BoardCamera(box.maxWidth, _settings.boardAngle).surface(
                                         CustomPaint(
                                           foregroundPainter: const TileFinish(BoardModel.gallery),
                                           child: BoardBackground(board: name),

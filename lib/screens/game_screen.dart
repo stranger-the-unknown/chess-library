@@ -28,6 +28,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_dialogs.dart';
 import '../widgets/captured_pieces.dart';
 import '../widgets/chess_board_widget.dart';
+import '../widgets/fullscreen_board.dart';
 import '../widgets/move_list.dart';
 import '../widgets/watch_speed_button.dart';
 import 'board_editor_screen.dart';
@@ -288,6 +289,7 @@ class _GameScreenState extends State<GameScreen> {
   bool _peeking = false;
   bool get _hidden => _blindfold && !_peeking;
   bool _analysisOn = false;
+  bool _fullscreen = false;
   final GlobalKey _boardImageKey = GlobalKey();
   bool _thinking = false;
   SearchResult? _analysis;
@@ -1434,7 +1436,7 @@ class _GameScreenState extends State<GameScreen> {
             move.from,
             move.to,
             // Motor önerisi: senin çizdiğin oktan daha sönük ve ince.
-            Color(BoardAssets.markColor(SettingsService.instance.boardTheme))
+            Color(BoardAssets.markColor(SettingsService.instance.boardSurface))
                 .withValues(alpha: 0.7),
             faint: true,
           ),
@@ -1448,6 +1450,20 @@ class _GameScreenState extends State<GameScreen> {
     final settings = SettingsService.instance;
     // Yerleşim seçeneği kaldırıldı: geniş pencerede hamleler her zaman
     // yanda. Tek karar pencerenin bunu taşıyıp taşımadığı.
+    if (_fullscreen) {
+      return FullscreenBoard(
+        board: _boardArea(arrows: arrows, atLive: atLive, finished: finished,
+            cap: double.infinity),
+        onExit: () => setState(() => _fullscreen = false),
+        previous: _explore.isNotEmpty ? _undoExplore :
+            _cursor >= 0 ? () => _userGoTo(_cursor - 1) : null,
+        next: _cursor < _history.length - 1 ? () => _userGoTo(_cursor + 1) : null,
+        play: widget.mode != GameMode.versusEngine && _history.isNotEmpty
+            ? _toggleAutoPlay : null,
+        playing: _autoPlaying,
+        extra: _blindfold ? _peekButton() : null,
+      );
+    }
     final twoColumn = Layout.isTwoColumn(context);
     final wideEnough = twoColumn;
     // Boyut tercihi yalnızca "Yanda" yerleşiminde geçerli; ayar da
@@ -1516,6 +1532,9 @@ class _GameScreenState extends State<GameScreen> {
           PopupMenuButton<String>(
             onSelected: (value) {
               switch (value) {
+                case 'fullscreen':
+                  setState(() => _fullscreen = true);
+                  break;
                 case 'save':
                   _saveGame();
                   break;
@@ -1576,6 +1595,7 @@ class _GameScreenState extends State<GameScreen> {
                     title: Text(t('record.menu')),
                   ),
                 ),
+              FullscreenBoard.menuItem(),
               PopupMenuItem(
                 value: 'save',
                 child: ListTile(
@@ -1876,7 +1896,7 @@ class _GameScreenState extends State<GameScreen> {
     bool expand = true,
   }) {
     final area = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: _fullscreen ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final side = Layout.boardSide(

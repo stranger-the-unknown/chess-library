@@ -565,8 +565,16 @@ to keep them: take a backup before you uninstall.
 - Tap **2D / 3D** in the game toolbar to switch views. On the cinematic board,
   infantry march and knights ride. Pick one of 44 surfaces in the
   **3D board gallery** independently of your 2D choice, or keep the current
-  board to follow it. **Show square names** controls all four rails.
-  Choose **Castle Guard**, **Elephant Corps**,
+  board to follow it. **Show square names** applies to both 2D and 3D.
+  **Simple** keeps files at the bottom and ranks on the right. From Black’s
+  side, files run h–a from left to right and ranks run 1–8 from top to bottom.
+  **Real board** labels all four sides, with the top and right facing the opponent.
+- Choose **Full-screen board** in the game, opening or puzzle menu. In 3D,
+  use **Camera angle** to switch between Steep, Normal and Cinematic. Back
+  returns to the same position. On touchscreens, the piece floats above your
+  finger during a drag. Settings let you highlight the selection and the drag
+  target independently.
+- Choose **Castle Guard**, **Elephant Corps**,
   **Dragon Realm**, **Modern Army** or **Miniatures** under **Living army**.
   The first four use pre-rendered Blender poses. The elephant rider,
   elven archer and scout drone all follow standard bishop rules.

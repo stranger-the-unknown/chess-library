@@ -106,6 +106,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
   // Sürükleme durumu
   engine.Position? _dragFrom;
   Offset? _dragPosition;
+  bool _touchDrag = false;
 
   // Hamle animasyonu
   late final AnimationController _animation = AnimationController(
@@ -153,7 +154,8 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     _previousBoard = List.of(widget.game.board);
 
     if (!identical(oldWidget.game, widget.game) ||
-        oldWidget.hidePieces != widget.hidePieces) {
+        oldWidget.hidePieces != widget.hidePieces ||
+        oldWidget.flipped != widget.flipped) {
       _selected = null;
       _legalFromSelected = const [];
       // Sürükleme yarıda kalmışsa taş parmağın altında asılı kalıyordu.
@@ -231,7 +233,8 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     return Offset(col * square, row * square);
   }
 
-  engine.Position? _positionAt(Offset local, double square) {
+  engine.Position? _positionAt(Offset local, double square,
+      {bool pickPiece = false}) {
     if (square <= 0 ||
         (_duel &&
             _animation.isAnimating &&
@@ -239,17 +242,39 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
             !widget.hidePieces)) {
       return null;
     }
-    if (SettingsService.instance.cinematic) {
-      local = BoardCamera(square * 8).unproject(local);
+    final settings = SettingsService.instance;
+    final camera = BoardCamera(square * 8, settings.boardAngle);
+    final point = settings.cinematic ? camera.unproject(local) : local;
+    final col = (point.dx / square).floor();
+    final row = (point.dy / square).floor();
+    if (col < 0 || col > 7) return null;
+    engine.Position at(int r) => widget.flipped
+        ? engine.Position(7 - r, 7 - col)
+        : engine.Position(r, col);
+    final direct = row < 0 || row > 7 ? null : at(row);
+
+    // A head can extend into the rank behind its base. Never redirect a
+    // legal destination, a direct selection, a mark or a blindfold tap.
+    if (!pickPiece || !settings.cinematic || widget.hidePieces ||
+        row < -1 || row >= 7 ||
+        (direct != null && (_isOwnPiece(direct) ||
+            _legalFromSelected.any((m) => m.to == direct)))) {
+      return direct;
     }
-    int col = (local.dx / square).floor();
-    int row = (local.dy / square).floor();
-    if (row < 0 || row > 7 || col < 0 || col > 7) return null;
-    if (widget.flipped) {
-      row = 7 - row;
-      col = 7 - col;
+    final near = at(row + 1);
+    final piece = widget.game.pieceAt(near);
+    if (piece == null || (!_isOwnPiece(near) &&
+        !_legalFromSelected.any((m) => m.to == near))) {
+      return direct;
     }
-    return engine.Position(row, col);
+    final origin = Offset(col + .5, row + 1 + (settings.soldiers ? .77 : .62)) * square;
+    final delta = (local - camera.project(origin)) / (square * camera.scale(origin.dy));
+    final height = switch (piece.type) {
+      engine.PieceType.pawn => .82,
+      engine.PieceType.rook => .81,
+      _ => .99,
+    };
+    return delta.dx.abs() <= .29 && -delta.dy <= height ? near : direct;
   }
 
   bool get _canPlay =>
@@ -324,7 +349,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     // hamleye kadar bile durmaları gerekmez.
     _clearMarks();
     if (!_canPlay) return;
-    final position = _positionAt(details.localPosition, square);
+    final position = _positionAt(details.localPosition, square, pickPiece: true);
     if (position == null) return;
 
     if (widget.hidePieces && _selected == null) {
@@ -409,11 +434,12 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
   void _onPanStart(DragStartDetails details, double square) {
     _lastPointer = details.localPosition;
     if (!_canPlay) return;
-    final position = _positionAt(details.localPosition, square);
+    final position = _positionAt(details.localPosition, square, pickPiece: true);
     if (position == null || (!widget.hidePieces && !_isOwnPiece(position))) {
       return;
     }
     setState(() {
+      _touchDrag = details.kind == PointerDeviceKind.touch;
       _dragFrom = position;
       _dragPosition = details.localPosition;
       _selected = position;
@@ -555,6 +581,9 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
               onPointerUp: (_) => _onMarkEnd(),
               onPointerCancel: (_) => _onMarkEnd(),
               child: GestureDetector(
+                dragStartBehavior: settings.cinematic
+                    ? DragStartBehavior.down
+                    : DragStartBehavior.start,
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (details) => _onTapUp(details, square),
                 onPanStart: (details) => _onPanStart(details, square),
@@ -582,7 +611,10 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
   Widget _scene(SettingsService settings, double size, double square,
       ColorScheme scheme, ArmyFrames? frames) {
     final depth = settings.cinematic;
-    final camera = BoardCamera(size);
+    final camera = BoardCamera(size, settings.boardAngle);
+    final hover = settings.highlightTarget && _dragFrom != null && _dragPosition != null
+        ? _positionAt(_dragPosition!, square)
+        : null;
     final visible = !widget.hidePieces;
     final surface =
         Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
@@ -606,6 +638,22 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     ]);
     final overlays =
         Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
+      if (hover != null && hover != _dragFrom)
+        Positioned.fromRect(
+          rect: (_offsetFor(hover, square) & Size.square(square)).deflate(1),
+          child: DecoratedBox(
+            key: const Key('drag-target'),
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.black87, width: 1.3),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(1.3),
+              child: DecoratedBox(decoration: BoxDecoration(
+                border: Border.all(color: Colors.white, width: 2.3),
+              )),
+            ),
+          ),
+        ),
       if (visible && settings.showLegalMoves) ..._buildLegalHints(square),
       if (visible && widget.arrows.isNotEmpty)
         CustomPaint(
@@ -632,6 +680,8 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
             painter: BoardPlinth(
               settings.boardModel,
               surface: settings.boardSurface,
+              angle: settings.boardAngle,
+              style: settings.coordinateStyle,
               flipped: widget.flipped,
               coordinates: settings.showCoordinates,
             ),
@@ -644,7 +694,9 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
                 painter: SculptedArmy(
           soldiers: settings.soldiers,
           frames: frames,
-          selected: _selected,
+          angle: settings.boardAngle,
+          touchDrag: _touchDrag,
+          selected: settings.highlightSelected ? _selected : null,
           game: widget.game,
           flipped: widget.flipped,
           motion: _animation,
@@ -729,7 +781,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     });
 
     final selected = _selected;
-    if (selected != null) {
+    if (selected != null && SettingsService.instance.highlightSelected) {
       add(
         selected,
         Color(BoardAssets.markColor(SettingsService.instance.boardSurface))
@@ -923,7 +975,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     final scale = 1.15;
     return Positioned(
       left: _dragPosition!.dx - square * scale / 2,
-      top: _dragPosition!.dy - square * scale / 2,
+      top: _dragPosition!.dy - square * scale / 2 - (_touchDrag ? square * .8 : 0),
       width: square * scale,
       height: square * scale,
       child: IgnorePointer(

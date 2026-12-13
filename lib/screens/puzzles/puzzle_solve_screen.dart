@@ -19,6 +19,7 @@ import '../../services/sound_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../widgets/chess_board_widget.dart';
+import '../../widgets/fullscreen_board.dart';
 import '../../widgets/move_list.dart';
 import '../board_editor_screen.dart';
 import '../game_screen.dart';
@@ -187,6 +188,8 @@ class _PuzzleSolveScreenState extends State<PuzzleSolveScreen> {
   /// korunur; aksi hâlde çözen tarafa göre otomatik ayarlanır.
   bool _manualFlip = false;
   int _loadToken = 0;
+
+  bool _fullscreen = false;
 
   /// Tahtanın PNG olarak kaydedilebilmesi için çizim sınırı.
   final GlobalKey _boardKey = GlobalKey();
@@ -873,7 +876,7 @@ class _PuzzleSolveScreenState extends State<PuzzleSolveScreen> {
               move.from,
               move.to,
               // Motor önerisi: senin çizdiğin oktan daha sönük ve ince.
-              Color(BoardAssets.markColor(SettingsService.instance.boardTheme))
+              Color(BoardAssets.markColor(SettingsService.instance.boardSurface))
                   .withValues(alpha: 0.7),
               faint: true,
             ),
@@ -882,6 +885,20 @@ class _PuzzleSolveScreenState extends State<PuzzleSolveScreen> {
       }
     }
 
+    if (_fullscreen) {
+      return FullscreenBoard(
+        board: _boardArea(arrows, double.infinity),
+        onExit: () => setState(() => _fullscreen = false),
+        previous: _index > 0 && !_busy ? () => _goToPuzzle(_index - 1) : null,
+        next: _index < widget.puzzles.length - 1 && !_busy
+            ? () => _goToPuzzle(_index + 1) : null,
+        extra: IconButton(
+          tooltip: t('common.restart'),
+          onPressed: _moves.isEmpty && !_busy ? null : _retry,
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -909,6 +926,9 @@ class _PuzzleSolveScreenState extends State<PuzzleSolveScreen> {
           PopupMenuButton<String>(
             onSelected: (value) {
               switch (value) {
+                case 'fullscreen':
+                  setState(() => _fullscreen = true);
+                  break;
                 case 'edit':
                   _editPuzzle();
                   break;
@@ -960,6 +980,7 @@ class _PuzzleSolveScreenState extends State<PuzzleSolveScreen> {
               }
             },
             itemBuilder: (context) => [
+              FullscreenBoard.menuItem(),
               PopupMenuItem(
                 value: 'edit',
                 child: Text(t('common.editPosition')),
@@ -1010,7 +1031,7 @@ class _PuzzleSolveScreenState extends State<PuzzleSolveScreen> {
     return Expanded(
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          padding: _fullscreen ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final side = Layout.boardSide(

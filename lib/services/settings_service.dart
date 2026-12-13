@@ -47,6 +47,25 @@ enum WatchSpeed {
   ];
 }
 
+enum BoardAngle {
+  steep('studio.steep'),
+  normal('studio.normal'),
+  cinematic('studio.cinematic');
+
+  const BoardAngle(this._labelKey);
+  final String _labelKey;
+  String get label => t(_labelKey);
+}
+
+enum CoordinateStyle {
+  real('studio.real'),
+  simple('studio.simple');
+
+  const CoordinateStyle(this._labelKey);
+  final String _labelKey;
+  String get label => t(_labelKey);
+}
+
 enum ArmySet { citadel, ivory, fantasy, modern, miniature }
 
 enum BoardModel {
@@ -93,6 +112,10 @@ class SettingsService extends ChangeNotifier {
   BoardModel _boardModel = BoardModel.current;
   String _galleryBoard = BoardModel.gallery.surface!;
   bool _showCoordinates = true;
+  BoardAngle _boardAngle = BoardAngle.normal;
+  CoordinateStyle _coordinateStyle = CoordinateStyle.real;
+  bool _highlightSelected = true;
+  bool _highlightTarget = true;
 
   /// Tahta boyutu seçeneği (0 küçük, 1 orta, 2 büyük). Yalnızca iki
   /// sütunlu masaüstü yerleşiminde etkili.
@@ -199,6 +222,10 @@ class SettingsService extends ChangeNotifier {
           ? duelTime + const Duration(milliseconds: 80)
           : pace;
   bool get showCoordinates => _showCoordinates;
+  BoardAngle get boardAngle => _boardAngle;
+  CoordinateStyle get coordinateStyle => _coordinateStyle;
+  bool get highlightSelected => _highlightSelected;
+  bool get highlightTarget => _highlightTarget;
 
   int get boardSize => _boardSize;
 
@@ -291,6 +318,14 @@ class SettingsService extends ChangeNotifier {
     _duels = _bool(prefs, 'duels') ?? true;
     _cinematic = _bool(prefs, 'cinematic') ?? false;
     _showCoordinates = _bool(prefs, 'showCoordinates') ?? true;
+    final angle = _string(prefs, 'boardAngle');
+    _boardAngle = BoardAngle.values.firstWhere((v) => v.name == angle,
+        orElse: () => BoardAngle.normal);
+    final style = _string(prefs, 'coordinateStyle');
+    _coordinateStyle = CoordinateStyle.values.firstWhere((v) => v.name == style,
+        orElse: () => CoordinateStyle.real);
+    _highlightSelected = _bool(prefs, 'highlightSelected') ?? true;
+    _highlightTarget = _bool(prefs, 'highlightTarget') ?? true;
     _boardSize = (_int(prefs, 'boardSize') ?? 1).clamp(0, 2);
     _showEngineArrows = _bool(prefs, 'showEngineArrows') ?? true;
     // Harita her yüklemede sıfırlanıyor: anahtar yoksa (sıfırlama ya da
@@ -481,6 +516,30 @@ class SettingsService extends ChangeNotifier {
   set cinematic(bool value) {
     _cinematic = value;
     _set('cinematic', value);
+    notifyListeners();
+  }
+
+  set boardAngle(BoardAngle value) {
+    _boardAngle = value;
+    _set('boardAngle', value.name);
+    notifyListeners();
+  }
+
+  set coordinateStyle(CoordinateStyle value) {
+    _coordinateStyle = value;
+    _set('coordinateStyle', value.name);
+    notifyListeners();
+  }
+
+  set highlightSelected(bool value) {
+    _highlightSelected = value;
+    _set('highlightSelected', value);
+    notifyListeners();
+  }
+
+  set highlightTarget(bool value) {
+    _highlightTarget = value;
+    _set('highlightTarget', value);
     notifyListeners();
   }
 

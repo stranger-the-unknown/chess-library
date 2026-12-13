@@ -16,6 +16,7 @@ import '../../services/settings_service.dart';
 import '../../widgets/app_dialogs.dart';
 import '../../models/move_entry.dart';
 import '../../widgets/chess_board_widget.dart';
+import '../../widgets/fullscreen_board.dart';
 import '../../widgets/move_list.dart';
 import '../../widgets/watch_speed_button.dart';
 import '../../services/recording_session.dart';
@@ -148,6 +149,8 @@ class _StudyView extends StatefulWidget {
 
 class _StudyViewState extends State<_StudyView> {
   final OpeningService _service = OpeningService.instance;
+
+  bool _fullscreen = false;
 
   /// Hamle şeridini seçili hamlede tutar; kural tahtanın altındaki
   /// şeritle aynı yerde duruyor.
@@ -711,7 +714,7 @@ class _StudyViewState extends State<_StudyView> {
         arrows.add(BoardArrow(
           move.from,
           move.to,
-          Color(BoardAssets.markColor(SettingsService.instance.boardTheme))
+          Color(BoardAssets.markColor(SettingsService.instance.boardSurface))
               .withValues(alpha: 0.7),
           faint: true,
         ));
@@ -720,6 +723,19 @@ class _StudyViewState extends State<_StudyView> {
 
     // Alıştırmada kullanıcı yalnızca sırası gelen tarafı oynar.
     final practiceSide = _flipped ? engine.Color.black : engine.Color.white;
+
+    if (_fullscreen) {
+      final watch = _mode == StudyMode.watch;
+      return FullscreenBoard(
+        board: _boardArea(practiceSide, arrows, double.infinity),
+        onExit: () => setState(() => _fullscreen = false),
+        previous: watch && _cursor >= 0 ? () => _userGoTo(_cursor - 1) : null,
+        next: _cursor >= opening.uciMoves.length - 1 ? null :
+            watch ? () => _userGoTo(_cursor + 1) : _showNextMove,
+        play: watch ? _toggleAutoPlay : null,
+        playing: _autoPlaying,
+      );
+    }
 
     final screen = Scaffold(
       // Kayıt sürerken üst çubuk yok (oyun ekranındaki gibi; bkz.
@@ -776,6 +792,9 @@ class _StudyViewState extends State<_StudyView> {
           PopupMenuButton<String>(
             onSelected: (value) async {
               switch (value) {
+                case 'fullscreen':
+                  setState(() => _fullscreen = true);
+                  break;
                 case 'png':
                   _saveBoardImage();
                   break;
@@ -831,6 +850,7 @@ class _StudyViewState extends State<_StudyView> {
               }
             },
             itemBuilder: (context) => [
+              FullscreenBoard.menuItem(),
               PopupMenuItem(value: 'png', child: Text(t('board.savePng'))),
               // Not varken "Not ekle" yazıyordu; yaptığı iş düzenlemek.
               PopupMenuItem(
@@ -905,7 +925,7 @@ class _StudyViewState extends State<_StudyView> {
     return Expanded(
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          padding: _fullscreen ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final side = Layout.boardSide(

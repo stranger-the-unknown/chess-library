@@ -538,9 +538,16 @@ silmeden önce yedek al.
   **Sinematik 3B tahta** açıkken piyadeler yürür, süvariler at sürer.
   **3B tahta galerisi** ile 44 zeminden birini 2B seçimini değiştirmeden
   kullanabilirsin. **Mevcut tahta** seçimi 2B zemini izler.
-  Çerçevenin üstünde ve altında harfler, iki yanında rakamlar yer alır.
-  **Kare adlarını göster** ayarı iki görünümde de geçerlidir.
-  **Canlı ordu** altında Kale Muhafızları, Fil Birliği, Ejderha Diyarı,
+  **Kare adlarını göster** ayarı 2B ve 3B tahtalarda geçerlidir.
+  **Sade** düzende harfler daima altta, rakamlar sağdadır. Siyah tarafından
+  bakınca altta soldan sağa h–a, sağda yukarıdan aşağıya 1–8 okunur.
+  **Gerçek tahta** dört kenarı kullanır. Üst ve sağ kenar karşı oyuncuya dönüktür.
+- Oyun, açılış veya bulmaca menüsünden **Tam ekran tahta** seçeneğini aç.
+  3B görünümde **Kamera açısı** düğmesiyle Dik, Normal ve Sinematik arasında
+  geçiş yapabilirsin. Geri tuşu aynı konumu koruyarak tam ekrandan çıkar.
+  Dokunmatik ekranda sürüklediğin taş parmağının üstünde görünür.
+  Ayarlarda seçilen kare ve sürükleme hedefi için vurguları ayrı ayrı açabilirsin.
+- **Canlı ordu** altında Kale Muhafızları, Fil Birliği, Ejderha Diyarı,
   Modern Ordu veya Minyatürler seçilebilir. İlk dört sette Blender modellerinin
   önceden çizilmiş kareleri kullanılır. Fil Birliği’nde fil binicisi,
   Ejderha Diyarı’nda elf okçu, Modern Ordu’da keşif dronu filin yerini alır.

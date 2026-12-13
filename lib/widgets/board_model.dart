@@ -3,7 +3,13 @@ part of 'cinematic_board.dart';
 /// Rails and labels live outside the hit-tested playing plane.
 class BoardPlinth extends CustomPainter {
   const BoardPlinth(this.model,
-      {required this.flipped, required this.coordinates, this.surface});
+      {required this.flipped,
+      required this.coordinates,
+      this.surface,
+      this.angle = BoardAngle.normal,
+      this.style = CoordinateStyle.real});
+  final BoardAngle angle;
+  final CoordinateStyle style;
   final String? surface;
   final BoardModel model;
   final bool flipped, coordinates;
@@ -75,7 +81,7 @@ class BoardPlinth extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width;
-    final camera = BoardCamera(s);
+    final camera = BoardCamera(s, angle);
     final (wood, edge, letter, back) = palette;
     final corners = [Offset.zero, Offset(s, 0), Offset(s, s), Offset(0, s)]
         .map(camera.project)
@@ -153,7 +159,7 @@ class BoardPlinth extends CustomPainter {
       canvas.restore();
     }
     if (!coordinates) return;
-    void label(String text, Offset center) {
+    void label(String text, Offset center, {bool opposite = false}) {
       final painter = TextPainter(
           textDirection: TextDirection.ltr,
           text: TextSpan(
@@ -164,17 +170,50 @@ class BoardPlinth extends CustomPainter {
                   height: 1,
                   fontWeight: FontWeight.w700)));
       painter.layout();
-      painter.paint(
-          canvas, center - Offset(painter.width / 2, painter.height / 2));
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      if (opposite) canvas.rotate(math.pi);
+      painter.paint(canvas, Offset(-painter.width / 2, -painter.height / 2));
+      canvas.restore();
       painter.dispose();
     }
 
+    for (final mark in labels(camera)) {
+      label(mark.text, mark.center, opposite: mark.opposite);
+    }
+  }
+
+  /// Files and ranks always follow the displayed squares. Only the glyph
+  /// orientation changes when a rail is read from the other seat.
+  Iterable<({String text, Offset center, bool opposite})> labels(
+      BoardCamera camera) sync* {
+    if (!coordinates) return;
+    final s = camera.size;
+    final real = style == CoordinateStyle.real;
     for (int i = 0; i < 8; i++) {
-      final center = (i + .5) * s / 8;
-      label(file(i), camera.project(Offset(center, 0)) - Offset(0, s * .064));
-      label(file(i), camera.project(Offset(center, s)) + Offset(0, s * .023));
-      label(rank(i), camera.project(Offset(0, center)) - Offset(s * .023, 0));
-      label(rank(i), camera.project(Offset(s, center)) + Offset(s * .023, 0));
+      final mid = (i + .5) * s / 8;
+      if (real) {
+        yield (
+          text: file(i),
+          center: camera.project(Offset(mid, 0)) - Offset(0, s * .064),
+          opposite: true
+        );
+        yield (
+          text: rank(i),
+          center: camera.project(Offset(0, mid)) - Offset(s * .023, 0),
+          opposite: false
+        );
+      }
+      yield (
+        text: file(i),
+        center: camera.project(Offset(mid, s)) + Offset(0, s * .023),
+        opposite: false
+      );
+      yield (
+        text: rank(i),
+        center: camera.project(Offset(s, mid)) + Offset(s * .023, 0),
+        opposite: real
+      );
     }
   }
 
@@ -182,6 +221,8 @@ class BoardPlinth extends CustomPainter {
   bool shouldRepaint(BoardPlinth oldDelegate) =>
       oldDelegate.model != model ||
       oldDelegate.surface != surface ||
+      oldDelegate.angle != angle ||
+      oldDelegate.style != style ||
       oldDelegate.flipped != flipped ||
       oldDelegate.coordinates != coordinates;
 }
