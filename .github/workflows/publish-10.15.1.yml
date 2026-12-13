@@ -1,0 +1,85 @@
+name: Publish Chess Library 10.15.1
+on:
+  push:
+    branches: [publish-10.15.1]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TARGET: 950120d4ccfcc0a0a39b85fe57f6a914a005ba8a
+      REPO: stranger-the-unknown/chess-library
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check release sources and build results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "$REPO"
+          test "$(git rev-parse HEAD^)" = "$TARGET"
+          test "$(gh api repos/$REPO/commits/main --jq .sha)" = "$TARGET"
+          gh api "repos/$REPO/releases?per_page=100" | jq -e 'all(.[]; .tag_name != "v10.15.1")'
+          mkdir dist
+          for target in linux windows; do
+            if [ "$target" = linux ]; then run=49111104992; else run=49111106445; fi
+            gh api "repos/$REPO/actions/runs/$run" | jq -e --arg sha "$TARGET" --arg name "$target" '.head_sha==$sha and .conclusion=="success" and (.name|ascii_downcase)==$name'
+            gh run download "$run" -n "$target-package" -D dist -R "$REPO"
+          done
+          git archive --format=zip -9 --prefix=chess-library-10.15.1/ -o dist/chess-library-10.15.1.zip "$TARGET"
+          unzip -z dist/chess-library-10.15.1.zip | grep -Fx "$TARGET"
+      - name: Reconstruct and verify the locally signed Android package
+        run: |
+          set -euo pipefail
+          curl --fail -LsS --retry 3 -o old.apk "https://github.com/$REPO/releases/download/v10.15.0/Chess.Library.10.15.0.Android.apk"
+          echo "4efa3d5e6defb49a5623e48fd99eb536e57b4b963930fa687b3763f403aa0572  old.apk" | sha256sum -c
+          cat staging/patch-* > android.zst
+          echo "c65776690cdb260b1934658fff1f35c8c42b9e0de72a7ea8633376ad8c24b7f8  android.zst" | sha256sum -c
+          apk="dist/Chess Library 10.15.1 Android.apk"
+          zstd --long=29 -d --patch-from=old.apk android.zst -o "$apk"
+          echo "5276f9e4cfad8c516a5a2c98df8b6b9b33ae11a334cb90cb0e7be57b1a716224  $apk" | sha256sum -c
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          for f in old.apk "$apk"; do
+            "$tools/apksigner" verify --print-certs "$f" | grep 'certificate SHA-256' > "$f.cert"
+          done
+          cmp old.apk.cert "$apk.cert"
+          "$tools/aapt" dump badging "$apk" > package.txt
+          grep -F "name='io.github.strangertheunknown.chesslibrary' versionCode='56' versionName='10.15.1'" package.txt
+      - name: Inspect deliverables
+        run: |
+          set -euo pipefail
+          python3 staging/verify.py
+          for f in dist/Chess*; do mv "$f" "${f// /.}"; done
+          sha256sum dist/*
+      - name: Publish five verified files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$REPO/commits/main --jq .sha)" = "$TARGET"
+          gh release create v10.15.1 dist/* --draft --repo "$REPO" --target "$TARGET" --title "Chess Library 10.15.1" --notes-file staging/notes.md
+          gh api "repos/$REPO/releases?per_page=30" > releases.json
+          release_id="$(jq -er --arg sha "$TARGET" '.[]|select(.draft and .tag_name=="v10.15.1" and .target_commitish==$sha and (.assets|length)==5 and all(.assets[]; .state=="uploaded"))|.id' releases.json)"
+          test -n "$release_id"
+          gh api "repos/$REPO/releases/$release_id/assets" > assets.json
+          python3 - <<'PY'
+          import json, pathlib, hashlib
+          files = {p.name.replace(' ', '.'):p for p in pathlib.Path('dist').iterdir()}
+          for asset in json.load(open('assets.json')):
+              path = files.pop(asset['name'])
+              assert asset['size']==path.stat().st_size
+              with path.open('rb') as f:
+                  assert asset['digest']=='sha256:'+hashlib.file_digest(f,'sha256').hexdigest()
+          assert not files
+          PY
+          gh api --method PATCH "repos/$REPO/releases/$release_id" -F draft=false -f make_latest=true --jq '{html_url,tag_name,draft,files:[.assets[].name]}'
+
+          gh api "repos/$REPO/releases/latest" | jq -e '.tag_name=="v10.15.1" and .draft==false and .prerelease==false and (.assets|length)==5'
+          gh api "repos/$REPO/releases/tags/v10.15.1" --jq '.assets[].browser_download_url'
+          test "$(gh api repos/$REPO/commits/v10.15.1 --jq .sha)" = "$TARGET"
