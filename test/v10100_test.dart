@@ -1,3 +1,5 @@
+import 'army_test_helper.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -242,6 +244,7 @@ void main() {
         _settings.cinematic = true;
         _settings.soundEnabled = true;
         _settings.army = ArmySet.fantasy;
+        await warmArmy(tester, _settings.army);
         final sounds = <String>[];
         final previous = SoundService.useSoundPool;
         SoundService.useSoundPool = true;
@@ -297,7 +300,7 @@ void main() {
         await tester.pump();
         expect(duel, findsNothing);
         expect(sounds, [
-          '3d-march', '3d-march', '3d-armor', '3d-clash',
+          '3d-leaves', '3d-leaves', '3d-scout', '3d-clash',
           '3d-dragon', '3d-clash',
         ]);
         await tester.pump(const Duration(milliseconds: 1700));

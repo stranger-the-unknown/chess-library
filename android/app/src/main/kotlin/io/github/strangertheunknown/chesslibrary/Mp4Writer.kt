@@ -309,7 +309,12 @@ class Mp4Writer(
         val startUs = startNs / 1_000
         var written = 0L
         // Çalmakta olan sesler: PCM ve ses izindeki başlangıç örneği.
-        val active = ArrayList<Pair<ShortArray, Long>>()
+        // Mirror GameSounds: the next cue cuts off the last 3D stream
+        // at its sample boundary, including when both are queued ahead.
+        class Clip(val data: ShortArray, val first: Long, val cinematic: Boolean) {
+            var end = first + data.size
+        }
+        val active = ArrayList<Clip>()
         val block = ShortArray(BLOCK)
         val info = MediaCodec.BufferInfo()
         var inputDone = false
@@ -334,19 +339,24 @@ class Mp4Writer(
                             val (name, at) = played.poll() ?: break
                             val data = sounds.pcmOf(name) ?: continue
                             val first = maxOf(0L, (at - startNs) * SAMPLE_RATE / 1_000_000_000L)
-                            active.add(data to first)
+                            active.lastOrNull()?.let { previous ->
+                                if (previous.cinematic) previous.end = minOf(previous.end, first)
+                            }
+                            active.add(Clip(data, first, name.startsWith("3d-")))
                         }
                         block.fill(0)
                         val iterator = active.iterator()
                         while (iterator.hasNext()) {
-                            val (data, first) = iterator.next()
+                            val clip = iterator.next()
+                            val data = clip.data
+                            val first = clip.first
                             for (i in 0 until BLOCK) {
                                 val index = written + i - first
-                                if (index < 0 || index >= data.size) continue
+                                if (index < 0 || written + i >= clip.end) continue
                                 val mixed = block[i] + data[index.toInt()]
                                 block[i] = mixed.coerceIn(-32_768, 32_767).toShort()
                             }
-                            if (written + BLOCK - first >= data.size) iterator.remove()
+                            if (written + BLOCK >= clip.end) iterator.remove()
                         }
                         val buffer = audio.getInputBuffer(inIndex)!!
                         buffer.clear()

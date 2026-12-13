@@ -1,7 +1,7 @@
-"""Build the 3D board cues. Requires numpy, gst-launch-1.0 and lamemp3enc.
+"""Synthesize dry mono cues for the 3D board. Requires numpy and ffmpeg.
 
-Run after make_sounds.py. The duel approach and impact are separate so that
-skipping an animation also skips its impact. No external recordings.
+Run after make_sounds.py. Movement fits one step, the approach ends before
+the 1.056 s contact frame. The contact cue is also usable on its own.
 """
 from pathlib import Path
 import subprocess
@@ -11,121 +11,158 @@ import numpy as np
 
 RATE = 44100
 ROOT = Path(__file__).resolve().parents[2] / 'assets' / 'sounds'
-rng = np.random.default_rng(43)
+# Keep the original modern infantry march. All other cues are generated here.
+STEPS = ('steel', 'sand', 'leaves', 'wings', 'glide', 'roll', 'drive', 'gallop')
+APPROACH = ('armor', 'guard', 'scout', 'infantry', 'rider', 'spell', 'elephant',
+            'dragon', 'tracks', 'rotor', 'drone', 'bow', 'charge')
+CONTACT = ('take', 'clash', 'impact', 'check')
 
 
-def mix(at, signal, volume):
-    start = round(at * RATE)
-    dst = track[start:start + len(signal)]
-    dst += signal[:len(dst)] * volume
+class Cue:
+    def __init__(self, name, duration):
+        self.samples = np.zeros(round(duration * RATE))
+        self.rng = np.random.default_rng(list(name.encode()))
 
+    def mix(self, at, y, level):
+        start = round(at * RATE)
+        dst = self.samples[start:start + len(y)]
+        dst += y[:len(dst)] * level
 
-def tone(at, duration, start, end, level, noise=0, decay=0, flutter=0):
-    t = np.arange(round(duration * RATE)) / RATE
-    phase = 2 * np.pi * np.cumsum(start + (end - start) * t / duration) / RATE
-    if noise:
-        freq = np.fft.rfftfreq(len(t), 1 / RATE)
-        spectrum = np.fft.rfft(rng.normal(size=t.size)) / (1 + (freq / noise) ** 3)
-        spectrum *= freq / (freq + 50)
-        y = np.fft.irfft(spectrum, n=t.size)
-        y = y / (y.std() * 2.7) + .27 * np.sin(phase)
-    else:
-        y = np.sin(phase) + .18 * np.sin(phase * 2.005)
-    if decay:
-        env = np.minimum(1, t / .004) * np.exp(-t * decay) * np.minimum(1, (duration - t) / .05)
-    else:
-        env = np.sin(np.pi * t / duration) ** .8
-    if flutter:
-        env *= .64 + .36 * np.sin(2 * np.pi * flutter * t)
-    mix(at, y * env, level)
-
-
-def wood(at, name, level):
-    with wave.open(str(ROOT / 'wav' / (name + '.wav'))) as src:
-        y = np.frombuffer(src.readframes(src.getnframes()), dtype='<i2').astype(float)
-    mix(at, y / abs(y).max(), level)
-
-
-def render(name, duration):
-    global track
-    track = np.zeros(round(duration * RATE))
-    if name in ('march', 'gallop', 'drive', 'take'):
-        if name == 'drive':
-            tone(0, .38, 85, 155, .31, 690, flutter=28)
-            for at in (.02, .10, .18, .26):
-                tone(at, .10, 170, 84, .23, 1450, 26)
-        elif name == 'gallop':
-            for at in (.005, .085, .218, .298):
-                tone(at, .14, 195, 73, .45, 1200, 23)
-                wood(at, 'move-opponent', .21)
-        elif name == 'march':
-            for at in (0, .185):
-                tone(at, .21, 150, 62, .39, 820, 13)
-                tone(at + .02, .14, 840, 510, .09, 3600, 17)
-            wood(.185, 'move-self', .34)
+    def sound(self, at, duration, freq, level, *, end=None, band=None,
+              decay=0, pulse=0):
+        t = np.arange(round(duration * RATE)) / RATE
+        if band:
+            f = np.fft.rfftfreq(len(t), 1 / RATE)
+            spectrum = np.fft.rfft(self.rng.normal(size=t.size))
+            spectrum *= np.exp(-.5 * ((f - freq) / band)**2) * f / (f + 150)
+            y = np.fft.irfft(spectrum, n=t.size)
+            y /= y.std() * 2.8
         else:
-            tone(0, .24, 520, 112, .22, 2100)
-            tone(.122, .25, 134, 45, .36, 630, 10)
-            wood(.12, 'capture', .52)
-    elif name in ('clash', 'impact'):
-        tone(0, .43, 100, 35, .5, 630, 10)
-        tone(0, .18, 134, 45, .23, decay=19)
-        wood(.012, 'capture', .46)
-        for i, freq in enumerate((1046, 1568) if name == 'clash' else (587, 880)):
-            tone(.18 + i * .094, .35, freq, freq, .085, decay=9)
-        wood(.66, 'move-self', .23)
-    elif name in ('armor', 'dragon', 'rider', 'elephant'):
-        for at in (.035, .375):
-            tone(at, .37, 105, 42, .39, 420)
-        if name == 'dragon':
-            tone(.34, .70, 74, 34, .62, 930, flutter=19)
-            tone(.46, .58, 132, 65, .33, 2100)
+            phase = freq * t + .5 * ((end or freq) - freq) * t**2 / duration
+            y = np.sin(2 * np.pi * phase)
+        if decay:
+            env = np.minimum(1, t / .002) * np.exp(-decay*t)
+            env *= np.minimum(1, (duration - t) / .025)
+        else:
+            env = np.sin(np.pi * t / duration)**1.3
+        if pulse:
+            env *= .68 + .32 * np.sin(2 * np.pi * pulse * t)
+        self.mix(at, y * env, level)
+
+    def knock(self, at, freq, level):
+        self.sound(at, .13, freq, level, end=freq*.72, decay=32)
+        self.sound(at, .08, freq*2.45, level*.48, decay=54)
+        self.sound(at, .07, 1450, level*.8, band=850, decay=63)
+
+    def steps(self, material, start=0):
+        for at, f in [(start, 217), (start+.174, 189)]:
+            self.knock(at, f, .23)
+            if material == 'steel':
+                for ratio in (6.2, 9.8, 13.7):
+                    self.sound(at+.018, .15, f*ratio, .044, decay=26)
+            elif material == 'sand':
+                self.sound(at, .153, 970, .3, band=640, decay=16)
+                self.sound(at+.034, .112, 2350, .095, band=1000)
+            elif material == 'leaves':
+                for i in range(7):
+                    self.sound(at+i*.014, .043, 1800+i*240, .13, band=1100)
+            else:
+                self.sound(at+.032, .1, 425, .24, band=215, decay=25)
+
+    def wing(self, at, duration):
+        self.sound(at, duration, 345, .56, band=215)
+        self.sound(at+.05, duration*.78, 1370, .19, band=710)
+
+    def contact(self, name):
+        self.knock(.003, 268 if name == 'impact' else 340, .39)
+        self.sound(.004, .21, 740, .46, band=510, decay=22)
+        if name == 'check':
+            # A single hit, then the familiar check pitch after the transient.
+            self.sound(.105, .35, 1245, .195, decay=9)
+            self.sound(.105, .21, 2490, .045, decay=20)
+        elif name == 'clash':
+            for f in (945, 1525, 2615):
+                self.sound(.013, .24, f, .066, decay=16)
+        elif name == 'impact':
+            self.sound(.012, .26, 205, .25, end=87, decay=14)
+        else:
+            self.knock(.065, 551, .20)
+
+    def compose(self, name):
+        s = self.sound
+        if name in CONTACT:
+            self.contact(name)
+        elif name in ('steel', 'sand', 'leaves'):
+            self.steps(name)
+        elif name in ('armor', 'guard', 'scout', 'infantry'):
+            self.steps(dict(armor='steel', guard='sand', scout='leaves',
+                            infantry='boots')[name])
+            # A brief preparatory sound and one movement towards contact.
+            if name == 'infantry':
+                self.knock(.55, 475, .18)
+                self.knock(.61, 774, .13)
+            elif name == 'armor':
+                s(.49, .19, 1350, .068, decay=15)
+            s(.66, .31, 1190 if name != 'scout' else 1950, .31, band=810)
+        elif name in ('gallop', 'rider'):
+            for at, f in [(.001, 253), (.08, 312), (.211, 225), (.284, 293)]:
+                self.knock(at, f, .3)
+            if name == 'rider':
+                self.knock(.51, 232, .29)
+                s(.663, .31, 920, .38, band=610)
+        elif name in ('wings', 'dragon'):
+            self.wing(0, .32)
+            if name == 'dragon':
+                s(.24, .68, 263, .57, band=115, pulse=24)
+                s(.39, .59, 865, .32, band=470, pulse=24)
         elif name == 'elephant':
-            tone(.24, .8, 228, 498, .32, 860, flutter=13)
-            tone(.42, .62, 470, 592, .12, flutter=9)
-        elif name == 'rider':
-            tone(.5, .54, 550, 180, .18, 1900)
+            self.knock(0, 162, .39)
+            self.knock(.34, 143, .43)
+            for n, level in [(1, .11), (2, .064), (3, .033)]:
+                s(.33, .56, n*294, level, end=n*469, pulse=11)
+        elif name == 'bow':
+            s(0, .48, 652, .13, band=270)
+            for f in (327, 658, 1003):
+                s(.54, .25, f, .078, end=f*.78, decay=18)
+            s(.57, .37, 1750, .24, band=810)
+        elif name in ('glide', 'spell'):
+            s(0, .29, 980, .21, band=580)
+            self.knock(.18, 421, .16)
+            if name == 'spell':
+                for i, f in enumerate((554, 831, 1108)):
+                    s(.28+i*.126, .37, f, .072, decay=8)
+                s(.58, .38, 1220, .18, band=500)
+        elif name in ('roll', 'charge', 'drive', 'tracks', 'drone', 'rotor'):
+            d = .36 if name in STEPS else .94
+            speed = dict(roll=0, charge=0, drive=28, tracks=23, drone=62, rotor=14)[name]
+            s(0, d, 426 if name == 'drone' else 259, .43, band=139, pulse=speed)
+            if name in ('drone', 'rotor'):
+                s(.02, d-.04, 386 if name == 'drone' else 170, .12,
+                  end=510 if name == 'drone' else 138, pulse=speed)
+            else:
+                for i in range(round(d/.09)):
+                    self.knock(.008+i*.088, 204+35*(i % 3), .13)
         else:
-            tone(.25, .28, 1420, 1370, .13, decay=15)
-            tone(.63, .41, 420, 85, .45, 2350)
-    elif name == 'spell':
-        tone(.035, .62, 330, 520, .16, 480)
-        tone(.69, .33, 670, 145, .24, decay=15)
-        tone(.70, .32, 1360, 410, .22, 2500)
-    elif name == 'drone':
-        tone(0, 1.04, 186, 260, .25, 830, flutter=47)
-        tone(.69, .33, 1280, 460, .109)
-        for at in (.51, .607):
-            tone(at, .09, 880, 900, .1)
-    else:
-        if name == 'rotor':
-            tone(0, 1.04, 87, 65, .44, 370, flutter=14)
-            tone(.05, .98, 137, 114, .11, 1070, flutter=28)
-        elif name == 'tracks':
-            tone(0, 1.04, 52, 102, .34, 400, flutter=29)
-            for i in range(9):
-                tone(.06 + i * .095, .12, 110, 63, .2, 1250, 28)
-        tone(.62, .42, 320, 74, .28, 1100)
-    for delay, gain in ((.048, .09), (.091, .06), (.156, .04)):
-        n = int(delay * RATE)
-        track[n:] += gain * track[:-n]
-    track[:] = np.tanh(track * 1.65)
-    track[-882:] *= np.linspace(1, 0, 882)
-    track *= .85 / abs(track).max()
-    wav = ROOT / 'wav' / ('3d-' + name + '.wav')
-    with wave.open(str(wav), 'wb') as out:
-        out.setparams((1, 2, RATE, 0, 'NONE', 'not compressed'))
-        out.writeframes((track * 32767).astype('<i2').tobytes())
-    subprocess.run(['gst-launch-1.0', '-q', 'filesrc', 'location=' + str(wav), '!',
-                    'wavparse', '!', 'lamemp3enc', 'target=bitrate', 'bitrate=128',
-                    'cbr=true', '!', 'filesink', 'location=' + str(ROOT / (wav.stem + '.mp3'))],
-                   check=True)
+            raise ValueError(name)
+
+    def write(self, name):
+        y = self.samples
+        y[-882:] *= np.linspace(1, 0, 882)
+        # Match the strongest 80 ms across sparse and sustained sounds.
+        power = np.cumsum(y*y)
+        rms = np.sqrt(max(power[3528:] - power[:-3528]) / 3528)
+        y *= min(.83 / abs(y).max(), (.153 if name in CONTACT else .123) / rms)
+        wav = ROOT / 'wav' / ('3d-' + name + '.wav')
+        with wave.open(str(wav), 'wb') as out:
+            out.setparams((1, 2, RATE, 0, 'NONE', 'not compressed'))
+            out.writeframes((y * 32767).astype('<i2').tobytes())
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(wav),
+                        '-b:a', '128k', str(ROOT / (wav.stem + '.mp3'))], check=True)
 
 
 if __name__ == '__main__':
-    for cue in ('march', 'drive', 'gallop', 'take'):
-        render(cue, .42)
-    for cue in ('armor', 'rider', 'spell', 'elephant', 'dragon', 'tracks', 'rotor', 'drone'):
-        render(cue, 1.04)
-    for cue in ('clash', 'impact'):
-        render(cue, .84)
+    for name in STEPS + APPROACH + CONTACT:
+        cue = Cue(name, .99 if name in APPROACH else .46 if name == 'check' else
+                  .32 if name in CONTACT else .41)
+        cue.compose(name)
+        cue.write(name)

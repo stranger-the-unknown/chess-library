@@ -7,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'l10n/app_strings.dart';
+import 'widgets/army_sheet.dart';
 import 'widgets/responsive.dart';
 import 'screens/home_shell.dart';
 import 'services/app_icon.dart';
@@ -153,6 +154,25 @@ class _ChessAppState extends State<ChessApp> {
 
   /// Simgesi en son hangi görünüme çevrildi (aynısı yeniden istenmesin).
   AppLook? _iconLook;
+  ArmySet? _warmedArmy;
+
+  void _warmArmy() {
+    final settings = SettingsService.instance;
+    final army = settings.cinematic && settings.soldiers ? settings.army : null;
+    if (army == _warmedArmy) return;
+    _warmedArmy = army;
+    if (army == null || army == ArmySet.miniature) return;
+    unawaited(precacheImage(ArmySheet.asset(army), context,
+        onError: (error, stack) {
+      if (_warmedArmy == army) _warmedArmy = null;
+    }));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _warmArmy();
+  }
 
   /// Uygulamanın simgesini seçili görünüme çevirir. Olmazsa söyler:
   /// görünüm değişip simge eskide kalırsa kullanıcı nedenini bilmeli.
@@ -178,6 +198,7 @@ class _ChessAppState extends State<ChessApp> {
     // yarıda kalmış bir değişiklik için) ve görünüm her değiştiğinde.
     SettingsService.instance.addListener(_syncIcon);
     _syncIcon();
+    SettingsService.instance.addListener(_warmArmy);
     // Açılışta veri toparlandıysa ilk karede söyle.
     if (PrefsRecovery.quarantined.value != null ||
         _restoreRolledBack ||
@@ -192,6 +213,7 @@ class _ChessAppState extends State<ChessApp> {
     diskWriteFailures.removeListener(_onWriteFailure);
     corruptRecords.removeListener(_onCorruptRecord);
     SettingsService.instance.removeListener(_syncIcon);
+    SettingsService.instance.removeListener(_warmArmy);
     super.dispose();
   }
 

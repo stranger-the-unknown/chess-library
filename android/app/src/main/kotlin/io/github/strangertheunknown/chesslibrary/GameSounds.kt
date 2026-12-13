@@ -68,6 +68,7 @@ class GameSounds(private val context: Context) {
      * Uygulama açılır açılmaz yapılan ilk hamlenin sesi yutulmasın.
      */
     private var pending: Int? = null
+    private var cinematicStream = 0
 
     init {
         pool.setOnLoadCompleteListener { _, sampleId, status ->
@@ -120,6 +121,7 @@ class GameSounds(private val context: Context) {
             pending = sample
             return true
         }
+        pending = null
         return start(sample)
     }
 
@@ -127,11 +129,21 @@ class GameSounds(private val context: Context) {
     fun failures(): List<String> = failed.keys.sorted()
 
     private fun start(sample: Int): Boolean {
+        val name = nameOf(sample) ?: return false
+        // A new move can interrupt a duel. Never leave its approach or
+        // impact playing under the next move, even if the user switched to 2D.
+        if (cinematicStream != 0) {
+            pool.stop(cinematicStream)
+            cinematicStream = 0
+        }
         val stream = pool.play(sample, 1f, 1f, 1, 0, 1f)
-        if (stream == 0) Log.w(TAG, "çalınamadı: örnek $sample")
-        val name = nameOf(sample)
-        if (name != null) onPlayed?.invoke(name, System.nanoTime())
-        return stream != 0
+        if (stream == 0) {
+            Log.w(TAG, "çalınamadı: örnek $sample")
+            return false
+        }
+        if (name.startsWith("3d-")) cinematicStream = stream
+        onPlayed?.invoke(name, System.nanoTime())
+        return true
     }
 
     /**

@@ -29,9 +29,19 @@ class ArmyFrames {
 }
 
 /// One selected atlas per board. Let Flutter's image cache share it across
-/// boards. The procedural figures remain available while the asset loads.
+/// boards. Null frames mean a deliberate choice of non-atlas pieces.
 class ArmySheet extends StatefulWidget {
-  const ArmySheet({super.key, required this.army, required this.builder});
+  const ArmySheet({
+    super.key,
+    required this.army,
+    required this.builder,
+    required this.loading,
+  });
+
+  static AssetImage asset(ArmySet army) =>
+      AssetImage('assets/armies/${army.name}.webp');
+
+  final Widget Function() loading;
 
   final ArmySet? army;
   final Widget Function(ArmyFrames?) builder;
@@ -43,7 +53,10 @@ class ArmySheet extends StatefulWidget {
 class _ArmySheetState extends State<ArmySheet> {
   ImageStream? _stream;
   ImageInfo? _info;
-  late final _listener = ImageStreamListener(_onImage);
+  bool _failed = false;
+  late final _listener = ImageStreamListener(_onImage, onError: (error, stack) {
+    if (mounted) setState(() => _failed = true);
+  });
 
   @override
   void initState() {
@@ -59,16 +72,17 @@ class _ArmySheetState extends State<ArmySheet> {
 
   void _onImage(ImageInfo info, bool synchronous) {
     _info?.dispose();
+    _failed = false;
     _info = info;
     if (!synchronous) setState(() {});
   }
 
   void _resolve() {
     _release();
+    _failed = false;
     final army = widget.army;
     if (army == null || army == ArmySet.miniature) return;
-    _stream = AssetImage('assets/armies/${army.name}.webp')
-        .resolve(ImageConfiguration.empty);
+    _stream = ArmySheet.asset(army).resolve(ImageConfiguration.empty);
     _stream!.addListener(_listener);
   }
 
@@ -86,6 +100,18 @@ class _ArmySheetState extends State<ArmySheet> {
   }
 
   @override
-  Widget build(BuildContext context) => widget
-      .builder(_info == null ? null : ArmyFrames(widget.army!, _info!.image));
+  Widget build(BuildContext context) {
+    if (_stream == null) return widget.builder(null);
+    if (_failed) {
+      return Center(
+        child: IconButton(
+          tooltip: MaterialLocalizations.of(context).refreshIndicatorSemanticLabel,
+          onPressed: () => setState(_resolve),
+          icon: const Icon(Icons.refresh),
+        ),
+      );
+    }
+    if (_info == null) return widget.loading();
+    return widget.builder(ArmyFrames(widget.army!, _info!.image));
+  }
 }

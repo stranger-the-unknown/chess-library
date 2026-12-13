@@ -446,7 +446,10 @@ class _PuzzleSolveScreenState extends State<PuzzleSolveScreen> {
     }
 
     if (_game.isCheckmate || _game.isStalemate) {
-      if (_game.isCheckmate) SoundService.instance.playNotify();
+      // playForSan already announced mate. Do not overlay a second chime.
+      if (_game.isCheckmate && !SettingsService.instance.cinematic) {
+        SoundService.instance.playNotify();
+      }
       setState(() {
         _busy = false;
         _feedback = _Feedback.finished;
