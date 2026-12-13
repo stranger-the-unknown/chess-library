@@ -47,6 +47,8 @@ enum WatchSpeed {
   ];
 }
 
+enum ArmySet { citadel, ivory, miniature }
+
 /// Uygulama tercihlerini tutar ve değiştiğinde dinleyicilere haber verir.
 ///
 /// `main.dart` içinde bir [AnimatedBuilder] ile dinlendiği için tema, tahta
@@ -76,6 +78,7 @@ class SettingsService extends ChangeNotifier {
   bool _cinematic = false;
   bool _duels = true;
   bool _soldiers = true;
+  ArmySet _army = ArmySet.citadel;
   bool _showCoordinates = true;
 
   /// Tahta boyutu seçeneği (0 küçük, 1 orta, 2 büyük). Yalnızca iki
@@ -154,6 +157,7 @@ class SettingsService extends ChangeNotifier {
   String get pieceSet => _pieceSet;
   String get boardTheme => _boardTheme;
   bool get cinematic => _cinematic;
+  ArmySet get army => _army;
   bool get soldiers => _soldiers;
   bool get duels => _duels;
   bool get playDuels => _cinematic && _duels && _animateMoves;
@@ -243,6 +247,9 @@ class SettingsService extends ChangeNotifier {
         storedBoard != null && BoardAssets.boards.contains(storedBoard)
             ? storedBoard
             : _defaultBoardTheme;
+    final storedArmy = _string(prefs, 'army');
+    _army = ArmySet.values.firstWhere((set) => set.name == storedArmy,
+        orElse: () => ArmySet.citadel);
     _soldiers = _bool(prefs, 'soldiers') ?? true;
     _duels = _bool(prefs, 'duels') ?? true;
     _cinematic = _bool(prefs, 'cinematic') ?? false;
@@ -400,6 +407,12 @@ class SettingsService extends ChangeNotifier {
   set boardTheme(String value) {
     _boardTheme = value;
     _set('boardTheme', value);
+    notifyListeners();
+  }
+
+  set army(ArmySet value) {
+    _army = value;
+    _set('army', value.name);
     notifyListeners();
   }
 

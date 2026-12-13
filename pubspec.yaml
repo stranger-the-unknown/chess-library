@@ -36,6 +36,7 @@ flutter:
     # her dağıtımda açılmıyor, aynı sesler WAV olarak.
     - assets/sounds/wav/
     - assets/boards/
+    - assets/armies/
     - assets/icon/
     - assets/pieces/chessnut/
     - assets/pieces/rhosgfx/

@@ -563,7 +563,11 @@ to keep them: take a backup before you uninstall.
 ## Board and study
 
 - Tap **2D / 3D** in the game toolbar to switch views. On the cinematic board,
-  infantry march and knights ride. Switch off **Living army** in settings
+  infantry march and knights ride. Choose **Castle Guard**, **Elephant Corps**
+  or **Miniatures** under **Living army**. The first two sets use pre-rendered
+  Blender models. In Elephant Corps the bishop is an elephant and rider,
+  with standard bishop moves.
+  Switch off **Living army** in settings
   to restore the sculpted 3D pieces. **Capture duels** adds a different scene
   for each attacker. Switch it off to keep just the board movement, or turn
   off move animations to stop both. Openings, puzzles and recordings follow

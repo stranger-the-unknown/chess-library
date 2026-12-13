@@ -174,6 +174,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     value: _settings.soldiers,
                     onChanged: (value) => _settings.soldiers = value,
                   ),
+                if (_settings.cinematic && _settings.soldiers)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Wrap(spacing: 8, children: [
+                      for (final army in ArmySet.values)
+                        ChoiceChip(
+                          label: Text(switch (army) {
+                            ArmySet.citadel => t('studio.citadel'),
+                            ArmySet.ivory => t('studio.ivory'),
+                            ArmySet.miniature => t('studio.miniature'),
+                          }),
+                          selected: _settings.army == army,
+                          onSelected: (_) => _settings.army = army,
+                        ),
+                    ]),
+                  ),
                 if (_settings.cinematic)
                   SwitchListTile(
                     secondary: const Icon(Icons.auto_awesome_rounded),

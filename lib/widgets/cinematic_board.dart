@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import '../models/chess_engine.dart' as engine;
+import '../services/settings_service.dart' show ArmySet;
+import 'army_sheet.dart';
 
 part 'encounter.dart';
 part 'soldiers.dart';
@@ -102,6 +104,7 @@ class SculptedArmy extends CustomPainter {
     required this.captured,
     required this.duel,
     required this.soldiers,
+    this.frames,
     required this.selected,
   }) : super(repaint: motion);
 
@@ -114,6 +117,7 @@ class SculptedArmy extends CustomPainter {
   final engine.Piece? captured;
   final bool duel;
   final bool soldiers;
+  final ArmyFrames? frames;
   final engine.Position? selected;
 
   @override
@@ -146,6 +150,16 @@ class SculptedArmy extends CustomPainter {
         final speed = run ? math.sin(walk * math.pi) : 0.0;
         final phase = run ? walk * math.pi * 4 : 0.0;
         final stride = math.min(1.0, speed * 4);
+        final sheet = frames;
+        if (sheet != null) {
+          final stance = facing > 0 ? 3 : 0;
+          const strides = [0, 1, 0, 2];
+          final pose = ready ? 1 : run ? strides[(walk * 8).floor() % 4] : 0;
+          canvas.translate(0, -.035 * stride.abs() * math.sin(phase).abs());
+          sheet.draw(canvas, piece, stance + pose, zoom * (ready ? 1.24 : 1.08));
+          canvas.restore();
+          return;
+        }
         final factor = zoom * (ready ? .005 : .00445);
         canvas.scale(factor * facing * 1.08, factor);
         if (run || ready) {

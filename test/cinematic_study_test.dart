@@ -108,6 +108,8 @@ void main() {
     settings.tone = SurfaceTone.mist;
     settings.cinematic = true;
     expect(settings.soldiers, isTrue);
+    expect(settings.army, ArmySet.citadel);
+    settings.army = ArmySet.ivory;
     settings.soldiers = false;
     settings.duels = false;
     await pumpEventQueue();
@@ -115,8 +117,19 @@ void main() {
     expect(settings.tone, SurfaceTone.mist);
     expect(settings.cinematic, isTrue);
     expect(settings.soldiers, isFalse);
+    expect(settings.army, ArmySet.ivory);
     expect(settings.playDuels, isFalse);
     expect(settings.appLook, AppLook.yesil);
+  });
+
+  test('a missing army falls back without changing the 2D set', () async {
+    SharedPreferences.setMockInitialValues({
+      'army': 'unknown',
+      'pieceSet': 'merida',
+    });
+    await settings.load();
+    expect(settings.army, ArmySet.citadel);
+    expect(settings.pieceSet, 'merida');
   });
 
   testWidgets('black captures get white contours on a dark surface',

@@ -181,10 +181,14 @@ class _Soldier {
           ..style = PaintingStyle.stroke);
     c.restore();
     for (final side in [1.0, -1.0]) {
+      // In profile the saddle and mount hide the far stirrup.
+      if (rider && side > 0) continue;
       final swing = side * step;
       final rise = math.max(0.0, side * passing);
-      final foot = Offset(
-          side * (21 - 16 * stride + action * 10) + swing * 33, -9 - rise * 24);
+      final foot = rider
+          ? const Offset(3, 4)
+          : Offset(side * (21 - 16 * stride + action * 10) + swing * 33,
+              -9 - rise * 24);
       final knee = Offset(
           (hip.dx + foot.dx) * .5 + 10 + duck * 16 + side * 7 + rise * 16,
           (hip.dy + foot.dy) * .5 - rise * 9);
@@ -220,6 +224,23 @@ class _Soldier {
               ..color = trim
               ..strokeWidth = 6);
       }
+      c.restore();
+    } else {
+      c.save();
+      c.translate(hand.dx, hand.dy);
+      c.rotate(.26 + action * 1.1 - .21 * cheer);
+      line(const Offset(0, 18), const Offset(0, -20), 7, gold);
+      line(const Offset(-13, -17), const Offset(13, -17), 5, gold);
+      shape(
+          Path()
+            ..moveTo(-7, -20)
+            ..lineTo(-5, -73)
+            ..lineTo(0, rider ? -114 : -89)
+            ..lineTo(6, -73)
+            ..lineTo(7, -20)
+            ..close(),
+          metal(-7, 14),
+          border: edge);
       c.restore();
     }
     orb(hand, 13);

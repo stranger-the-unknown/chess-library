@@ -4,8 +4,12 @@ part of 'cinematic_board.dart';
 /// depend on the animation finishing. A new move can interrupt it.
 class Encounter extends CustomPainter {
   Encounter(
-      {required this.attacker, required this.defender, required this.motion})
+      {this.frames,
+      required this.attacker,
+      required this.defender,
+      required this.motion})
       : super(repaint: motion);
+  final ArmyFrames? frames;
   final engine.Piece attacker;
   final engine.Piece defender;
   final Animation<double> motion;
@@ -154,7 +158,9 @@ class Encounter extends CustomPainter {
     final type = attacker.type;
     final mount = type == engine.PieceType.knight;
     final tower = type == engine.PieceType.rook;
-    final mage = type == engine.PieceType.bishop;
+    final elephant =
+        type == engine.PieceType.bishop && frames?.army == ArmySet.ivory;
+    final mage = type == engine.PieceType.bishop && !elephant;
     final queen = type == engine.PieceType.queen;
     final king = type == engine.PieceType.king;
     final ranged = mage || queen || king;
@@ -234,21 +240,25 @@ class Encounter extends CustomPainter {
       c.save();
       c.translate(right.dx, right.dy);
       c.scale(-.89, .89);
-      _Soldier(c, defender).paint(
-          step: step,
-          passing: passing,
-          action: counter,
-          lean: counter * .21 - shock * .12,
-          guard: phase(.31, .46),
-          shock: shock,
-          wind: 12 * counter);
+      if (frames != null) {
+        _actor(c, defender, step, counter, counter * .18 - shock * .23);
+      } else {
+        _Soldier(c, defender).paint(
+            step: step,
+            passing: passing,
+            action: counter,
+            lean: counter * .21 - shock * .12,
+            guard: phase(.31, .46),
+            shock: shock,
+            wind: 12 * counter);
+      }
       c.restore();
       if (shock > .1) _surprise(c, right + const Offset(-21, -205), shock);
     } else {
       _reaction(c, right, hit, colour);
     }
 
-    if (mount && t > .36 && t < .75) {
+    if ((mount || elephant) && t > .36 && t < .75) {
       for (int i = 0; i < 8; i++) {
         final u = (phase(.36, .75) * 2 + i / 8) % 1;
         c.drawCircle(Offset(x - 46 - 91 * u, 314 - 29 * u * u), 5 + 11 * u,
@@ -268,22 +278,26 @@ class Encounter extends CustomPainter {
     c.save();
     c.translate(left.dx, left.dy);
     c.scale(.9);
-    _Soldier(c, attacker).paint(
-        step: step + sprint,
-        passing: passing,
-        lean: -.15 * brace +
-            (tower
-                    ? .08
-                    : king
-                        ? .29
-                        : .19) *
-                swing,
-        action: swing,
-        guard: brace,
-        wind: 10 * march + 12 * swing,
-        duck: (tower ? 1 : .58) * brace + stamp * (tower ? 1 : .3),
-        crownLift: king ? pulse(.48, .74) : 0,
-        cheer: win);
+    if (frames != null) {
+      _actor(c, attacker, step + sprint, swing, -.15 * brace + swing * .16);
+    } else {
+      _Soldier(c, attacker).paint(
+          step: step + sprint,
+          passing: passing,
+          lean: -.15 * brace +
+              (tower
+                      ? .08
+                      : king
+                          ? .29
+                          : .19) *
+                  swing,
+          action: swing,
+          guard: brace,
+          wind: 10 * march + 12 * swing,
+          duck: (tower ? 1 : .58) * brace + stamp * (tower ? 1 : .3),
+          crownLift: king ? pulse(.48, .74) : 0,
+          cheer: win);
+    }
     c.restore();
     if (ranged && spell > 0 && hit < .29) {
       final origin = left + Offset(king ? 74 : 100, king ? -141 : -98);
@@ -303,13 +317,28 @@ class Encounter extends CustomPainter {
     c.restore();
   }
 
+  void _actor(Canvas c, engine.Piece piece, double step, double attack,
+      double tilt) {
+    final pose = switch ((attack, step)) {
+      (> .68, _) => 9,
+      (_, > .35) => 7,
+      (_, < -.35) => 8,
+      _ => 6,
+    };
+    c.save();
+    c.translate(0, -step.abs() * 6);
+    c.rotate(tilt);
+    frames!.draw(c, piece, pose, 228);
+    c.restore();
+  }
+
   void _reaction(Canvas c, Offset base, double u, Color colour) {
     final role = attacker.type;
     final launch = Curves.easeOut.transform(u);
     final arc = 4 * u * (1 - u);
     final gone = Curves.easeIn.transform(((u - .7) / .3).clamp(0.0, 1.0));
     if (gone >= 1) return;
-    if (role == engine.PieceType.bishop) {
+    if (role == engine.PieceType.bishop && frames?.army != ArmySet.ivory) {
       _frog(c, base, u);
       return;
     }
@@ -346,12 +375,16 @@ class Encounter extends CustomPainter {
     c.rotate(rotation);
     c.scale(-scale * sx, scale * sy);
     c.translate(0, 97);
-    _Soldier(c, defender).paint(
-        shock: 1,
-        step: math.sin(u * math.pi * 6),
-        wind: 19,
-        guard: 1,
-        crownLift: arc);
+    if (frames != null) {
+      _actor(c, defender, math.sin(u * math.pi * 6), 0, -.2);
+    } else {
+      _Soldier(c, defender).paint(
+          shock: 1,
+          step: math.sin(u * math.pi * 6),
+          wind: 19,
+          guard: 1,
+          crownLift: arc);
+    }
     c.restore();
     if (role == engine.PieceType.queen) {
       final r = (108 * sy + 12) * scale;
@@ -526,6 +559,7 @@ class Encounter extends CustomPainter {
 
   @override
   bool shouldRepaint(Encounter oldDelegate) =>
+      oldDelegate.frames?.image != frames?.image ||
       oldDelegate.attacker != attacker ||
       oldDelegate.defender != defender ||
       oldDelegate.motion != motion;

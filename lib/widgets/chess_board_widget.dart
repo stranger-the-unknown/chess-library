@@ -11,6 +11,7 @@ import 'piece_widget.dart';
 import 'cursors.dart';
 import 'board_background.dart';
 import 'cinematic_board.dart';
+import 'army_sheet.dart';
 
 /// Tahtaya çizilen ok (motor ipucu, çözüm gösterimi).
 class BoardArrow {
@@ -565,7 +566,12 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
                 child: SizedBox(
                   width: size,
                   height: size,
-                  child: _scene(settings, size, square, scheme),
+                  child: ArmySheet(
+                    army: settings.cinematic && settings.soldiers && !widget.hidePieces
+                        ? settings.army
+                        : null,
+                    builder: (frames) => _scene(settings, size, square, scheme, frames),
+                  ),
                 ),
               ),
             ),
@@ -576,7 +582,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
   }
 
   Widget _scene(SettingsService settings, double size, double square,
-      ColorScheme scheme) {
+      ColorScheme scheme, ArmyFrames? frames) {
     final depth = settings.cinematic;
     final camera = BoardCamera(size);
     final visible = !widget.hidePieces;
@@ -628,6 +634,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
             child: CustomPaint(
                 painter: SculptedArmy(
           soldiers: settings.soldiers,
+          frames: frames,
           selected: _selected,
           game: widget.game,
           flipped: widget.flipped,
@@ -644,6 +651,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
             child: CustomPaint(
                 painter: Encounter(
           attacker: _attacker!,
+          frames: frames,
           defender: _captured!,
           motion: _animation,
         ))),
