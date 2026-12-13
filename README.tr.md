@@ -541,7 +541,8 @@ silmeden önce yedek al.
   **Canlı ordu** altında Kale Muhafızları, Fil Birliği, Ejderha Diyarı,
   Modern Ordu veya Minyatürler seçilebilir. İlk dört sette Blender modellerinin
   önceden çizilmiş kareleri kullanılır. Fil Birliği’nde fil binicisi,
-  Ejderha Diyarı’nda elf okçu filin yerini alır. Hamle kuralları değişmez.
+  Ejderha Diyarı’nda elf okçu, Modern Ordu’da keşif dronu filin yerini alır.
+  Hamle kuralları değişmez.
   Klasik 3B taşlara dönmek için ayarlarda **Canlı ordu** seçeneğini kapat.
   **Taş alma düelloları** her taş için farklı bir sahne gösterir. Bu seçeneği
   kapatırsan yürüyüşler devam eder. Hamle animasyonlarını kapatırsan ikisi

@@ -472,22 +472,52 @@ def helicopter(step, hit):
     ball(cloth,0,0,z+34,6)
 
 
+def scout_drone(step, hit):
+    z = 65 + 5*step + 7*hit
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            hub = V((sx*35, sy*31, z+8+sy*(6*hit+2*step)))
+            rod(iron, (sx*9, sy*7, z), hub, 5, 3)
+            rod(cloth, hub-V((0,0,5)), hub+V((0,0,5)), 8, 7)
+            tip = hub+V((0,0,7))
+            angle = sx*sy*(.45 + step*1.05 + hit*1.65)
+            axis = V((cos(angle), sin(angle), 0))
+            for direction in (-1, 1):
+                end = tip+axis*(direction*20)
+                rod(black, tip, end, 2.5, 3.5)
+                ball(amber, *end, 3.5)
+            ball(steel, *tip, 4)
+        rod(iron,(sx*11,1,z-6),(sx*20,1,z-22),3)
+        rod(black,(sx*20,-12,z-22),(sx*20,12,z-22),3)
+    ball(black,0,0,z-3,24,24,12)
+    ball(cloth,0,0,z+4,25,26,13)
+    block(white,0,3,z+16,4,10,1)
+    for sy in (-1,1):
+        ball(amber,0,sy*23,z+4,10,3,3)
+    ball(iron,0,-12,z-12,15,16,14)
+    ball(steel,0,-23,z-12,13,8,13)
+    ball(glass,0,-28,z-12,11,7,11)
+    ball(white,-3,-34,z-9,3)
+
+
 def modern(k, step, hit):
+    if k == 2:
+        scout_drone(step, hit)
+        return
     if k in (1,3):
         vehicle(k == 3, step, hit)
         return
     if k == 4:
         helicopter(step, hit)
         return
-    chief, medic = k==5, k==2
+    chief = k==5
     z = 69+abs(step)*2
-    jacket = cloth if not medic else white
     for s in [-1,1]:
         leg = (s*9, s*(4+step*14), 5+max(0,step*s)*11)
         rod(iron,leg,(s*7,0,44),6,7)
         ball(black,leg[0],leg[1]-3,leg[2],6,10,5)
         rod(black,leg,V(leg)+V((0,0,10)),6.5)
-    form(jacket,[(0,0,36,15,11),(0,0,51,13,10),(0,0,z,18,11)],10)
+    form(cloth,[(0,0,36,15,11),(0,0,51,13,10),(0,0,z,18,11)],10)
     ball(black,0,0,44,15,12,4)
     block(gold,0,-12,44,3,1.5,2)
     if chief:
@@ -503,13 +533,9 @@ def modern(k, step, hit):
         block(cloth,0,16,z-11,12,4,13)
         block(cloth,0,-10,z-9,11,3,9)
         for y in [-14,21]:
-            if medic:
-                block(white,0,y,z-10,2,1,7)
-                block(white,0,y,z-10,7,1,2)
-            else:
-                for i in range(2):
-                    for s in (-1,1):
-                        rod(gold,(s*6,y,z-5-i*5),(0,y,z-9-i*5),1.25)
+            for i in range(2):
+                for s in (-1,1):
+                    rod(gold,(s*6,y,z-5-i*5),(0,y,z-9-i*5),1.25)
     h=z+13
     ball(skin,0,0,h,10,10,11)
     if chief:
@@ -525,19 +551,13 @@ def modern(k, step, hit):
         ball(glass,0,-9,h,11,7,4)
         for s in (-1,1):
             ball(iron,s*11,0,h,3,6,7)
-        if medic:
-            block(white,0,0,h+11,3,12,2)
     for s in (-1,1):
         p=(s*21,-7-s*step*10-14*hit,z-20+hit*19)
-        rod(jacket,(s*15,0,z-3),p,6,4)
+        rod(cloth,(s*15,0,z-3),p,6,4)
         ball(black,*p,4)
         if chief:
             block(gold,s*17,-1,z,6,7,2)
-        if medic and s==1:
-            block(cloth,23,p[1],p[2]-9,6,12,8)
-            block(white,29,p[1],p[2]-9,1,2,6)
-            block(white,29,p[1],p[2]-9,1,6,2)
-        elif not medic and s==1:
+        if s==1:
             rod(black,p,V(p)+V((0,-5,19)),3.8)
             rod(iron,V(p)+V((0,-5,18)),V(p)+V((0,-6,28)),.9)
 

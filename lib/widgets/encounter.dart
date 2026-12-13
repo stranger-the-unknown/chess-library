@@ -162,6 +162,7 @@ class Encounter extends CustomPainter {
     final elephant =
         type == engine.PieceType.bishop && frames?.army == ArmySet.ivory;
     final mage = type == engine.PieceType.bishop && !elephant;
+    final drone = modern && mage;
     final queen = type == engine.PieceType.queen;
     final king = type == engine.PieceType.king;
     final ranged = mage || queen || king;
@@ -213,7 +214,7 @@ class Encounter extends CustomPainter {
                         ? 17
                         : -44);
     final jump = modern
-        ? (queen ? 26 * pulse(.23, .85) : 0.0)
+        ? (queen || drone ? (drone ? 44 : 26) * pulse(.23, .85) : 0.0)
         : tower
             ? pulse(.36, .55) * 95
             : mount
@@ -313,6 +314,23 @@ class Encounter extends CustomPainter {
           glow(c, flame, 9 + 28 * u, const Color(0xeeff5417));
           glow(c, flame, 7 + 13 * u, sun);
         }
+      } else if (drone) {
+        final lens = left + const Offset(57, -84);
+        final scan = target + Offset(0, 92 * (spell - .5));
+        final opacity = 1 - hit / .29;
+        final beam = Path()
+          ..moveTo(lens.dx, lens.dy)
+          ..lineTo(scan.dx - 40, scan.dy)
+          ..lineTo(scan.dx + 40, scan.dy)
+          ..close();
+        c.drawPath(beam, Paint()..color = moon.withValues(alpha: .3 * opacity));
+        glow(c, lens, 18, moon);
+        c.drawOval(
+            Rect.fromCenter(center: scan, width: 80, height: 12),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2
+              ..color = frost.withValues(alpha: opacity));
       } else if (modern || (mage && frames?.army == ArmySet.fantasy)) {
         final start = left + const Offset(25, -98);
         final point = Offset.lerp(start, target, spell)!;

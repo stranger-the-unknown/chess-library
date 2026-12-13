@@ -567,8 +567,8 @@ to keep them: take a backup before you uninstall.
   your 2D surface selection intact. Coordinates sit on the rails and follow
   the board orientation. Choose **Castle Guard**, **Elephant Corps**,
   **Dragon Realm**, **Modern Army** or **Miniatures** under **Living army**.
-  The first four use pre-rendered Blender poses. The elephant rider and
-  elven archer both follow standard bishop rules.
+  The first four use pre-rendered Blender poses. The elephant rider,
+  elven archer and scout drone all follow standard bishop rules.
   Switch off **Living army** in settings
   to restore the sculpted 3D pieces. **Capture duels** adds a different scene
   for each attacker. Switch it off to keep just the board movement, or turn
