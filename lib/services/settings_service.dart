@@ -207,6 +207,15 @@ class SettingsService extends ChangeNotifier {
 
   static const duelTime = Duration(milliseconds: 1920);
 
+  // Show the move on the intact board before starting the cutaway.
+  // A recapture needs a little longer for the previous position to settle.
+  Duration capturePreview(String nextSan, {String? previousSan}) {
+    if (!playDuels || !nextSan.contains('x')) return Duration.zero;
+    return previousSan?.contains('x') == true
+        ? const Duration(milliseconds: 600)
+        : const Duration(milliseconds: 400);
+  }
+
   Duration get moveTime => cinematic
       ? Duration(milliseconds: soldiers ? 460 : 340)
       : const Duration(milliseconds: 170);
@@ -701,7 +710,7 @@ class SettingsService extends ChangeNotifier {
 ///
 /// Tek kaynak burasıdır; `pubspec.yaml` ile aynı olduğu testle denetlenir.
 /// Hakkında bölümünde ve yedek dosyasının başlığında görünür.
-const String appVersionName = '10';
+const String appVersionName = '11';
 
 class BoardAssets {
   BoardAssets._();

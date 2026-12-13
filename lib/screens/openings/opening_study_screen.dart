@@ -176,6 +176,7 @@ class _StudyViewState extends State<_StudyView> {
   bool _favorite = false;
   bool _learned = false;
   Timer? _autoTimer;
+  engine.ChessMove? _previewMove;
 
   /// Hamleler, ortak listenin beklediği biçimde.
   late final List<MoveEntry> _entries;
@@ -490,6 +491,7 @@ class _StudyViewState extends State<_StudyView> {
       _engineWasOn && SettingsService.instance.resumeEngineAfterWatch;
 
   void _startAutoTimer() {
+    if (_previewMove != null) return;
     _autoTimer?.cancel();
     final pace = SettingsService.instance.openingWatchSpeed.pace;
     final delay = _cursor >= 0 && _cursor < _entries.length
@@ -504,6 +506,18 @@ class _StudyViewState extends State<_StudyView> {
       _stopAutoPlay();
       return;
     }
+    if (_previewMove == null && _cursor + 1 < _entries.length) {
+      final next = _entries[_cursor + 1];
+      final lead = SettingsService.instance.capturePreview(next.san,
+          previousSan: _cursor >= 0 ? _entries[_cursor].san : null);
+      if (lead > Duration.zero) {
+        _autoTimer?.cancel();
+        setState(() => _previewMove = next.move);
+        _autoTimer = Timer(lead, _autoStep);
+        return;
+      }
+    }
+    _previewMove = null;
     _goTo(_cursor + 1);
     // Son hamlede hemen duruyor: tuş bir tur beklemeden "Baştan
     // izle"ye dönsün.
@@ -517,6 +531,7 @@ class _StudyViewState extends State<_StudyView> {
   /// İzlemeyi durdurur; [resumeEngine] ise izlemeden önce açık olan
   /// motoru geri açar.
   void _stopAutoPlay({bool resumeEngine = true}) {
+    _previewMove = null;
     _autoTimer?.cancel();
     final done = _watchDone;
     _watchDone = null;
@@ -953,6 +968,7 @@ class _StudyViewState extends State<_StudyView> {
                     flipped: _flipped,
                     interactive: _mode == StudyMode.practice,
                     movableSide: practiceSide,
+                    previewMove: _previewMove,
                     lastMove: _currentMove,
                     animateLastMove: animate,
                     onMove: _onUserMove,

@@ -706,32 +706,93 @@ void main() {
     expect(chosen, WatchSpeed.fast);
   });
 
-  for (final all in [false, true]) {
-    testWidgets('engine line stays in exploration, full=$all', (tester) async {
-      const line = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'b2b4'];
-      GameScreen.debugAnalyze = (fen) async => const SearchResult(
-          bestMoveUci: 'e2e4', scoreCp: 25, depth: 16, nodes: 800, pvUci: line);
-      await open(
-          tester,
-          const GameScreen(
-              uciMoves: ['d2d4', 'd7d5'], startWithAnalysis: true));
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('try-engine-line')));
-      await tester.pumpAndSettle();
-      final button = find.byKey(const ValueKey('pv-1'));
-      expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
-      await tester.tap(all ? find.text(t('studio.all')) : button);
-      await tester.pumpAndSettle();
-      for (int i = 0; i < 8; i++) {
-        await tester.pump(const Duration(milliseconds: 450));
-      }
-      expect(board(tester).lastMove?.uci, all ? 'b2b4' : 'e7e5');
-      final list = tester.widget<MoveList>(find.byType(MoveList));
-      expect(list.moves.map((e) => e.uci), ['d2d4', 'd7d5']);
-      expect(list.currentIndex, -1);
-    });
+  const line = ['e2e4', 'd7d5', 'e4d5', 'd8d5', 'b1c3', 'd5d8', 'g1f3'];
+  Future<void> tryLine(WidgetTester tester, {int? through}) async {
+    GameScreen.debugAnalyze = (fen) async => const SearchResult(
+        bestMoveUci: 'e2e4', scoreCp: 25, depth: 16, nodes: 800, pvUci: line);
+    await open(tester, const GameScreen(
+        uciMoves: ['d2d4', 'd7d5'], startWithAnalysis: true));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('try-engine-line')));
+    await tester.pumpAndSettle();
+    final button = find.byKey(const ValueKey('pv-3'));
+    expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+    await tester.tap(through == null
+        ? find.text(t('studio.all'))
+        : find.byKey(ValueKey('pv-$through')));
+    await tester.pump();
+    expect(board(tester).lastMove?.uci, line.first);
   }
+
+  for (final depth in [false, true]) {
+    for (final through in [3, null]) {
+      testWidgets('engine playback 3D=$depth through=$through', (tester) async {
+        settings.cinematic = depth;
+        settings.gameWatchSpeed = WatchSpeed.normal;
+        await tryLine(tester, through: through);
+        final count = through == null ? line.length : through + 1;
+        for (int i = 1; i < count; i++) {
+          final ms = depth && (i == 3 || i == 4) ? 2000 : 900;
+          await tester.pump(Duration(milliseconds: ms - 1));
+          expect(board(tester).lastMove?.uci, line[i - 1]);
+          await tester.pump(const Duration(milliseconds: 1));
+          expect(board(tester).lastMove?.uci, line[i]);
+        }
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        expect(board(tester).lastMove?.uci, line[count - 1]);
+        final list = tester.widget<MoveList>(find.byType(MoveList));
+        expect(list.moves.map((e) => e.uci), ['d2d4', 'd7d5']);
+        expect(list.currentIndex, -1);
+      });
+    }
+  }
+
+  testWidgets('a speed change reschedules the line and undo stops it',
+      (tester) async {
+    settings.gameWatchSpeed = WatchSpeed.verySlow;
+    await tryLine(tester);
+    await tester.pump(const Duration(milliseconds: 1300));
+    expect(board(tester).lastMove?.uci, line.first);
+    await tester.tap(find.byIcon(Icons.speed_rounded));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    expect(board(tester).lastMove?.uci, line.first);
+    await tester.tap(find.text(WatchSpeed.veryFast.label));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 499));
+    expect(board(tester).lastMove?.uci, line.first);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(board(tester).lastMove?.uci, line[1]);
+    await tester.tap(find.byTooltip(t('game.undoExplore')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
+    expect(board(tester).lastMove?.uci, line.first);
+  });
+
+  testWidgets('pausing before a duel keeps the position and clears preview',
+      (tester) async {
+    settings.cinematic = true;
+    settings.gameWatchSpeed = WatchSpeed.veryFast;
+    await open(tester, const GameScreen(uciMoves: line));
+    await tester.tap(find.byTooltip(t('common.play')));
+    for (int i = 0; i < 3; ++i) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    expect(board(tester).previewMove?.uci, 'e4d5');
+    await tester.tap(find.byTooltip(t('common.pause')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    expect(board(tester).previewMove, isNull);
+    expect(board(tester).lastMove?.uci, 'd7d5');
+    settings.duels = false;
+    await tester.tap(find.byTooltip(t('common.play')));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(board(tester).lastMove?.uci, 'e4d5');
+    await tester.tap(find.byTooltip(t('common.pause')));
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('puzzle FEN and analysis use the visible ply', (tester) async {
     final puzzle = Puzzle(

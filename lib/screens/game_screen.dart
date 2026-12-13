@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/material.dart';
 
@@ -297,12 +298,15 @@ class _GameScreenState extends State<GameScreen> {
   int? _evalScoreCp;
   Timer? _analysisDebounce;
   int _analysisToken = 0;
+  final Queue<MoveEntry> _lineMoves = Queue<MoveEntry>();
+  Timer? _lineTimer;
 
   late EngineLevel _level;
 
   /// "İzle": hamleler ayardaki hızla kendiliğinden ilerliyor. Null ise
   /// izleme kapalı.
   Timer? _autoTimer;
+  engine.ChessMove? _previewMove;
   bool get _autoPlaying => _autoTimer != null;
 
   /// Düşünürken ekran sönmesin; sayaç her hamlede sıfırlanıyor, oyun
@@ -341,8 +345,20 @@ class _GameScreenState extends State<GameScreen> {
   bool _hasUnsavedWork() => _unsaved;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Menü açıkken süresi dolan hamle, tahta tekrar görününce oynanır.
+    if (_lineMoves.isNotEmpty &&
+        _lineTimer == null &&
+        ModalRoute.isCurrentOf(context) == true) {
+      _lineTimer = Timer(Duration.zero, _playLineStep);
+    }
+  }
+
+  @override
   void dispose() {
     UnsavedWork.unregister(_hasUnsavedWork);
+    _cancelLine();
     _autoTimer?.cancel();
     _awake.release();
     _analysisDebounce?.cancel();
@@ -467,7 +483,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   /// Deneme hamlesi oynar; oyunun kendisine dokunmaz.
-  void _exploreMove(engine.ChessMove move) {
+  void _exploreMove(engine.ChessMove move, {bool fromLine = false}) {
     final entry = MoveEntry.play(_game, move);
     setState(() {
       _animateBoard = true;
@@ -477,7 +493,7 @@ class _GameScreenState extends State<GameScreen> {
       if (!_blindfold && SettingsService.instance.exploreStartsEngine) _analysisOn = true;
     });
     SoundService.instance.playForSan(entry.san, hidden: _hidden);
-    _afterPositionChanged();
+    _afterPositionChanged(fromLine: fromLine);
   }
 
   /// Son deneme hamlesini geri alır.
@@ -579,6 +595,7 @@ class _GameScreenState extends State<GameScreen> {
       _engineWasOn && SettingsService.instance.resumeEngineAfterWatch;
 
   void _startAutoTimer() {
+    if (_previewMove != null) return;
     _autoTimer?.cancel();
     final pace = SettingsService.instance.gameWatchSpeed.pace;
     final delay = !_blindfold && _cursor >= 0 && _cursor < _history.length
@@ -590,16 +607,15 @@ class _GameScreenState extends State<GameScreen> {
   /// Ekrandaki hız düğmesi: ayara yazıyor, izleme sürüyorsa hemen geçerli.
   void _setWatchSpeed(WatchSpeed speed) {
     SettingsService.instance.gameWatchSpeed = speed;
-    if (_autoPlaying) {
-      _startAutoTimer();
-    } else {
-      setState(() {});
-    }
+    if (_lineMoves.isNotEmpty && _explore.isNotEmpty) _scheduleLineStep();
+    if (_autoPlaying) _startAutoTimer();
+    setState(() {});
   }
 
   /// Motor analizini açar ya da kapatır (uygulama çubuğundaki düğme ve
   /// izlemenin durdurup geri açması).
   void _setAnalysis(bool on) {
+    if (!on) _cancelLine();
     setState(() => _analysisOn = on);
     if (on) {
       // Sıra motordayken analiz başlatmak motorun aramasını keser ve
@@ -628,6 +644,18 @@ class _GameScreenState extends State<GameScreen> {
     // İzlerken ekrana dokunulmuyor; ekran açık kalma süresi her hamlede
     // yenileniyor, uzun bir oyunun ortasında sönmesin.
     _awake.keep();
+    if (_previewMove == null && !_hidden) {
+      final next = _history[_cursor + 1];
+      final lead = SettingsService.instance.capturePreview(next.san,
+          previousSan: _cursor >= 0 ? _history[_cursor].san : null);
+      if (lead > Duration.zero) {
+        _autoTimer?.cancel();
+        setState(() => _previewMove = next.move);
+        _autoTimer = Timer(lead, _autoStep);
+        return;
+      }
+    }
+    _previewMove = null;
     _goTo(_cursor + 1);
     // Son hamlede hemen duruyor: tuş bir tur beklemeden "Baştan izle"ye
     // dönsün.
@@ -641,6 +669,7 @@ class _GameScreenState extends State<GameScreen> {
   /// İzlemeyi durdurur; [resumeEngine] ise izleme başlarken açık olan
   /// motoru geri açar.
   void _stopAutoPlay({bool resumeEngine = true}) {
+    _previewMove = null;
     final timer = _autoTimer;
     final done = _watchDone;
     _watchDone = null;
@@ -815,7 +844,8 @@ class _GameScreenState extends State<GameScreen> {
       _cursor == _history.length - 1 &&
       _game.sideToMove != widget.playerColor;
 
-  void _afterPositionChanged() {
+  void _afterPositionChanged({bool fromLine = false}) {
+    if (!fromLine) _cancelLine();
     if (!_analysisOn) return;
     _analysisDebounce?.cancel();
     _analysisToken++;
@@ -843,7 +873,8 @@ class _GameScreenState extends State<GameScreen> {
     // Oyun bittiyse kural işlemiyor: orada artık inceleme yapılıyor ve
     // motorun oynayacağı bir hamle yok. Eskiden mat olduktan sonra geri
     // sarınca motorun hamlelerinde analiz şeridi boş kalıyordu.
-    if (_engineAboutToMove) return;
+    // The continuation is already known. Analyze only its final position.
+    if (_engineAboutToMove || _lineMoves.isNotEmpty) return;
 
     _analysisDebounce = Timer(const Duration(milliseconds: 700), _runAnalysis);
   }
@@ -1923,6 +1954,7 @@ class _GameScreenState extends State<GameScreen> {
                     widget.mode == GameMode.versusEngine && !_engineStalled
                         ? widget.playerColor
                         : null,
+                previewMove: _previewMove,
                 lastMove: _explore.isNotEmpty
                     ? _explore.last.move
                     : (_cursor >= 0 ? _history[_cursor].move : null),
@@ -2362,30 +2394,44 @@ class _GameScreenState extends State<GameScreen> {
     AppDialogs.snack(context, t('board.saveResult.$result'));
   }
 
+  void _cancelLine() {
+    _lineTimer?.cancel();
+    _lineTimer = null;
+    _lineMoves.clear();
+  }
+
+  void _scheduleLineStep() {
+    _lineTimer?.cancel();
+    final settings = SettingsService.instance;
+    final delay = settings.moveDelay(
+        _explore.last.san, settings.gameWatchSpeed.pace);
+    _lineTimer = Timer(delay, _playLineStep);
+  }
+
+  void _playLineStep() {
+    if (!mounted || !_analysisOn || !_replayMode || _lineMoves.isEmpty) return;
+    _lineTimer = null;
+    if (ModalRoute.isCurrentOf(context) != true) return;
+    final next = _lineMoves.removeFirst();
+    _exploreMove(next.move, fromLine: true);
+    if (_lineMoves.isNotEmpty) _scheduleLineStep();
+  }
+
   Future<void> _tryLine(SearchResult result) async {
     final moves = MoveEntry.fromUciList(result.pvUci, startFen: _game.fen);
     if (moves.isEmpty) return;
-    var token = _analysisToken;
+    final token = _analysisToken;
     final count = await chooseLineLength(context, _game, moves);
-    if (count == null) return;
-    for (var i = 0; i < count; i++) {
-      // Navigation, manual moves and turning analysis off invalidate this line.
-      if (!mounted ||
-          !_analysisOn ||
-          token != _analysisToken ||
-          !_replayMode ||
-          ModalRoute.of(context)?.isCurrent != true) {
-        return;
-      }
-      _exploreMove(moves[i].move);
-      token = _analysisToken;
-      if (i + 1 < count) {
-        await Future<void>.delayed(SettingsService.instance.moveDelay(
-          moves[i].san,
-          const Duration(milliseconds: 420),
-        ));
-      }
+    if (!mounted ||
+        count == null ||
+        token != _analysisToken ||
+        !_analysisOn ||
+        !_replayMode) {
+      return;
     }
+    _cancelLine();
+    _lineMoves.addAll(moves.take(count));
+    _playLineStep();
   }
 
   Widget _engineLine(ColorScheme scheme, {double? boardSide}) {

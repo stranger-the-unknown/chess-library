@@ -284,14 +284,30 @@ void main() {
         expect(plinth.coordinates, isFalse);
         final duel = find.byWidgetPredicate(
             (w) => w is CustomPaint && w.painter is Encounter);
+        ChessBoardWidget board() =>
+            tester.widget<ChessBoardWidget>(find.byType(ChessBoardWidget));
         await tester.pump(const Duration(milliseconds: 500));
         await tester.pump(const Duration(milliseconds: 500));
+        expect(_cursor(tester), 1);
+        expect(board().previewMove?.uci, 'e4d5');
+        expect(board().lastMove?.uci, 'd7d5');
+        await tester.pump(const Duration(milliseconds: 399));
+        expect(duel, findsNothing);
+        expect(sounds, ['3d-leaves', '3d-leaves']);
+        await tester.pump(const Duration(milliseconds: 1));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 1000));
         expect(_cursor(tester), 2);
+        expect(board().previewMove, isNull);
         expect(duel, findsOneWidget);
-        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 1100));
         await tester.pump(const Duration(milliseconds: 900));
+        await tester.pump();
+        expect(board().previewMove?.uci, 'd8d5');
+        await tester.pump(const Duration(milliseconds: 599));
+        expect(_cursor(tester), 2);
+        expect(duel, findsNothing);
+        expect(sounds.last, '3d-clash');
+        await tester.pump(const Duration(milliseconds: 1));
         await tester.pump();
         expect(_cursor(tester), 3);
         await tester.pump(const Duration(milliseconds: 1000));

@@ -50,6 +50,10 @@ class ChessBoardWidget extends StatefulWidget {
   /// Vurgulanacak son hamle.
   final engine.ChessMove? lastMove;
 
+  /// During automatic playback only the highlights change before a duel.
+  /// The board, animation and sound still refer to the last committed move.
+  final engine.ChessMove? previewMove;
+
   /// Kullanıcı geçerli bir hamle seçtiğinde çağrılır.
   final void Function(engine.ChessMove move)? onMove;
 
@@ -77,6 +81,7 @@ class ChessBoardWidget extends StatefulWidget {
     this.interactive = true,
     this.movableSide,
     this.lastMove,
+    this.previewMove,
     this.onMove,
     this.arrows = const [],
     this.squareTints = const {},
@@ -783,7 +788,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
       );
     }
 
-    final last = widget.lastMove;
+    final last = widget.previewMove ?? widget.lastMove;
     if (!widget.hidePieces &&
         last != null &&
         SettingsService.instance.highlightLastMove) {
