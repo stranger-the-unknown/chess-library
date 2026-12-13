@@ -34,7 +34,7 @@ colors = [mat(h) for h in (['008e7e', 'a12178'] if east else ['165bdb', 'cd1931'
 if name == 'fantasy':
     colors = [mat('008fd5'), mat('ce2452')]
 if name == 'modern':
-    colors = [mat('28936b'), mat('db5827')]
+    colors = [mat('0aba69'), mat('f53241')]
     glass, amber = mat('184569', .52), mat('ffbd46')
 # Light and dark uniforms stay readable from either end of the board.
 ceramic, graphite = mat('fffdf6'), mat('242738')
@@ -427,6 +427,8 @@ def vehicle(tank, step, hit):
                 wheel(26*s,y,15,14)
     block(iron,0,0,z-7,26,41,8)
     block(uniform,0,0,z,25,42,8)
+    for side in (-1, 1):
+        block(accent, side*19, 0, z+3, 6.5, 43, 6)
     for s in [-1,1]:
         block(white, s*18,-42,z,5,2,3)
         block(amber, s*18,42,z,5,2,3)
@@ -441,7 +443,8 @@ def vehicle(tank, step, hit):
             block(gold,s*13,-30,z+8,4,9,1)
     else:
         block(glass,0,5,z+19,21,22,13)
-        block(uniform,0,5,z+33,24,24,3)
+        block(accent,0,5,z+33,24,24,3)
+        block(uniform,0,5,z+36,8,24,1)
         for s in [-1,1]:
             for y in [-17,27]:
                 block(iron,21*s,y,z+19,1.5,1.5,13)
@@ -455,6 +458,8 @@ def vehicle(tank, step, hit):
 def helicopter(step, hit):
     z = 55 + 6*step + 7*hit
     ball(uniform,0,-8,z,25,38,22)
+    ball(accent,0,-7,z+2,26,39,14)
+    ball(accent,0,-12,z+16,19,29,8)
     ball(glass,0,-28,z+4,23,22,17)
     rod(iron,(0,-50,z),(0,-29,z+21),2)
     rod(cloth,(0,15,z),(0,60,z+9),12,4)
@@ -471,7 +476,8 @@ def helicopter(step, hit):
         angle=i*pi/2+.36+.7*step+hit
         v = V((cos(angle),sin(angle),0))
         p = V((0,0,z+32))
-        rod(black,p,p+v*60,3.5,4)
+        rod(black,p,p+v*41,3.5,4)
+        rod(accent,p+v*41,p+v*60,4)
         rod(gold,p+v*58,p+v*64,4)
     ball(cloth,0,0,z+34,6)
 
@@ -481,7 +487,7 @@ def scout_drone(step, hit):
     for sx in (-1, 1):
         for sy in (-1, 1):
             hub = V((sx*35, sy*31, z+8+sy*(6*hit+2*step)))
-            rod(iron, (sx*9, sy*7, z), hub, 5, 3)
+            rod(accent, (sx*9, sy*7, z), hub, 6, 4)
             rod(cloth, hub-V((0,0,5)), hub+V((0,0,5)), 8, 7)
             tip = hub+V((0,0,7))
             angle = sx*sy*(.45 + step*1.05 + hit*1.65)
@@ -493,9 +499,9 @@ def scout_drone(step, hit):
             ball(steel, *tip, 4)
         rod(iron,(sx*11,1,z-6),(sx*20,1,z-22),3)
         rod(black,(sx*20,-12,z-22),(sx*20,12,z-22),3)
-    ball(black,0,0,z-3,24,24,12)
+    ball(accent,0,0,z-3,25,25,12)
     ball(uniform,0,0,z+4,25,26,13)
-    block(accent,0,3,z+16,4,10,1)
+    block(accent,0,1,z+15,8,17,2)
     for sy in (-1,1):
         ball(amber,0,sy*23,z+4,10,3,3)
     ball(iron,0,-12,z-12,15,16,14)
@@ -518,10 +524,14 @@ def modern(k, step, hit):
     z = 69+abs(step)*2
     for s in [-1,1]:
         leg = (s*9, s*(4+step*14), 5+max(0,step*s)*11)
-        rod(iron,leg,(s*7,0,44),6,7)
+        thigh = V(leg).lerp(V((s*7,0,44)), .48)
+        rod(iron,leg,thigh,6,6.5)
+        rod(accent,thigh,(s*7,0,44),6.5,7)
         ball(black,leg[0],leg[1]-3,leg[2],6,10,5)
         rod(black,leg,V(leg)+V((0,0,10)),6.5)
-    form(uniform,[(0,0,36,15,11),(0,0,51,13,10),(0,0,z,18,11)],10)
+    # Mirrored team colours on the jacket, keeping a light/dark hem and cap.
+    form(uniform,[(0,0,36,15,11),(0,0,49,14,11)],10)
+    form(accent,[(0,0,49,14,11),(0,0,z,18,11)],10)
     ball(black,0,0,44,15,12,4)
     block(gold,0,-12,44,3,1.5,2)
     if chief:
@@ -531,13 +541,13 @@ def modern(k, step, hit):
         for h in (51,55,59):
             ball(gold,0,-11,h,1.5)
         for y in [-10,11]:
-            block(cloth,0,y,z-7,7,1.2,1.4)
+            block(uniform,0,y,z-7,7,1.2,1.4)
     else:
         block(iron,0,10,z-12,13,7,15)
         block(uniform,0,16,z-11,12,4,13)
-        block(accent,0,20,z-5,12,1,3)
+        block(accent,0,20,z-7,12,1,7)
         block(uniform,0,-10,z-9,11,3,9)
-        block(accent,0,-13,z-4,11,1,3)
+        block(accent,0,-13,z-6,11,1,6)
         for y in [-14,21]:
             for i in range(2):
                 for s in (-1,1):
@@ -545,7 +555,7 @@ def modern(k, step, hit):
     h=z+13
     ball(face_tone,0,0,h,10,10,11)
     if chief:
-        ball(iron,0,0,h+6,13,13,4)
+        ball(accent,0,0,h+6,14,14,4)
         ball(uniform,0,0,h+10,15,14,5)
         ball(black,0,-9,h+4,12,8,2)
         ball(gold,0,-13,h+10,3)
@@ -553,10 +563,10 @@ def modern(k, step, hit):
             ball(black,s*4,-9,h,2)
     else:
         ball(uniform,0,0,h+5,13,13,10)
-        ball(accent,0,0,h+3,13,14,2)
+        ball(accent,0,0,h+4,14,14,3)
         ball(glass,0,-9,h+1,11,7,3)
         for s in (-1,1):
-            ball(iron,s*11,0,h,3,6,7)
+            ball(accent,s*11,0,h,3,6,7)
     for s in (-1,1):
         p=(s*21,-7-s*step*10-14*hit,z-20+hit*19)
         rod(cloth,(s*15,0,z-3),p,6,4)
