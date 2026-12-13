@@ -1,0 +1,49 @@
+name: Verify Android 10.15.1 audio fix
+on:
+  push:
+    branches: [verify-cinematic-sounds]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify locally signed Android build from fix/cinematic-sounds
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "fa45a9d7d4da733e40d381ea32c49d5ff8c26855"
+          curl -fsSL --retry 3 -o old.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/v10.15.0/Chess.Library.10.15.0.Android.apk"
+          echo '4efa3d5e6defb49a5623e48fd99eb536e57b4b963930fa687b3763f403aa0572  old.apk' | sha256sum -c
+          cat staging/delta-* > audio.zst
+          echo 'f8cf18f729475470b71a6ee5b210905bb78240bfd1f0fb79271c6f6d71344ea7  audio.zst' | sha256sum -c
+          apk=Chess.Library.10.15.1.Android.apk
+          zstd --long=29 -d --patch-from=old.apk audio.zst -o "$apk"
+          echo "9b590fa3e10e63bebf542edd528d4bba96fe1988068bb93b9d9b02c9ea94f694  $apk" | sha256sum -c
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          for f in old.apk "$apk"; do
+            "$tools/apksigner" verify --print-certs "$f" | grep 'certificate SHA-256' > "$f.cert"
+          done
+          cmp old.apk.cert "$apk.cert"
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_STORED
+          with ZipFile("Chess.Library.10.15.1.Android.apk") as apk:
+              files = list(Path("assets/sounds/wav").glob("3d-*.wav"))
+              assert len(files) == 14
+              for wav in files:
+                  name = "assets/flutter_assets/" + str(wav)
+                  assert apk.getinfo(name).compress_type == ZIP_STORED
+                  assert apk.read(name) == wav.read_bytes()
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chess.Library.10.15.1.Android
+          path: Chess.Library.10.15.1.Android.apk
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
