@@ -390,6 +390,7 @@ class _StudyViewState extends State<_StudyView> {
   void _goTo(int index, {bool silent = false}) {
     final clamped = index.clamp(-1, widget.opening.uciMoves.length - 1);
     final forward = clamped > _cursor;
+    final singleStep = clamped == _cursor + 1;
     setState(() {
       _cursor = clamped;
       _game = _positionAt(clamped);
@@ -398,6 +399,7 @@ class _StudyViewState extends State<_StudyView> {
       SoundService.instance.playForSan(
         _san(clamped),
         opponent: clamped.isOdd,
+        animate: singleStep,
       );
     }
     _afterPositionChanged();

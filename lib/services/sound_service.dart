@@ -37,6 +37,23 @@ class SoundService {
   static const String gameEnd = 'game-end';
   static const String notify = 'notify';
 
+  // One WAV per cue for Android playback, MP4 recording and Linux.
+  // Windows loads the matching MP3. Keep the same keys on all platforms.
+  static const _march = '3d-march';
+  static const _drive = '3d-drive';
+  static const _gallop = '3d-gallop';
+  static const _take = '3d-take';
+  static const _armor = '3d-armor';
+  static const _rider = '3d-rider';
+  static const _spell = '3d-spell';
+  static const _elephant = '3d-elephant';
+  static const _dragon = '3d-dragon';
+  static const _tracks = '3d-tracks';
+  static const _rotor = '3d-rotor';
+  static const _drone = '3d-drone';
+  static const _clash = '3d-clash';
+  static const _impact = '3d-impact';
+
   static const List<String> _names = [
     moveSelf,
     moveOpponent,
@@ -48,6 +65,20 @@ class SoundService {
     gameStart,
     gameEnd,
     notify,
+    _march,
+    _drive,
+    _gallop,
+    _take,
+    _armor,
+    _rider,
+    _spell,
+    _elephant,
+    _dragon,
+    _tracks,
+    _rotor,
+    _drone,
+    _clash,
+    _impact,
   ];
 
   /// Her ses kendi hazırlık Future'ını taşır.
@@ -164,6 +195,7 @@ class SoundService {
     bool isCheck = false,
     bool gameOver = false,
     bool opponent = false,
+    String? boardCue,
   }) {
     if (gameOver) {
       play(gameEnd);
@@ -179,6 +211,8 @@ class SoundService {
       play(promote);
     } else if (isCastle) {
       play(castle);
+    } else if (boardCue != null) {
+      play(boardCue);
     } else if (isCapture) {
       play(capture);
     } else {
@@ -188,8 +222,17 @@ class SoundService {
   }
 
   /// SAN gösteriminden hamle türünü çıkararak sesi çalar.
-  void playForSan(String san, {bool opponent = false}) {
+  void playForSan(
+    String san, {
+    bool opponent = false,
+    bool hidden = false,
+    bool animate = true,
+  }) {
+    final settings = SettingsService.instance;
     playMoveSound(
+      boardCue: settings.cinematic && !hidden
+          ? _cinematicCue(settings, san, animate)
+          : null,
       isCapture: san.contains('x'),
       isCastle: san.startsWith('O-O'),
       isPromotion: san.contains('='),
@@ -197,6 +240,42 @@ class SoundService {
       gameOver: san.endsWith('#'),
       opponent: opponent,
     );
+  }
+
+  // SAN uses the moving piece, including on promotion and en passant.
+  static String _cinematicCue(
+      SettingsService settings, String san, bool animate) {
+    final army = settings.soldiers ? settings.army : null;
+    final modern = army == ArmySet.modern;
+    final piece = san.isEmpty ? '' : san[0];
+    if (!san.contains('x')) {
+      if (modern && const ['B', 'Q', 'R', 'N'].contains(piece)) return _drive;
+      return piece == 'N' ? _gallop : _march;
+    }
+    if (!animate || !settings.playDuels) return _take;
+    if (modern) {
+      return switch (piece) {
+        'B' => _drone,
+        'Q' => _rotor,
+        'R' || 'N' => _tracks,
+        _ => _armor,
+      };
+    }
+    return switch (piece) {
+      'Q' when army == ArmySet.fantasy => _dragon,
+      'B' when army == ArmySet.ivory => _elephant,
+      'B' || 'Q' || 'K' => _spell,
+      'N' => _rider,
+      _ => _armor,
+    };
+  }
+
+  void playDuelImpact() {
+    final settings = SettingsService.instance;
+    if (!settings.playDuels) return;
+    play(settings.soldiers && settings.army == ArmySet.modern
+        ? _impact
+        : _clash);
   }
 
   /// Tahtada kural dışı bir hamle denemesi.

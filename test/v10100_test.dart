@@ -19,6 +19,8 @@ import 'package:chess_pgn_reader/services/screen_recording.dart';
 import 'package:chess_pgn_reader/widgets/move_list.dart';
 import 'package:chess_pgn_reader/widgets/cinematic_board.dart';
 import 'package:chess_pgn_reader/services/settings_service.dart';
+import 'package:chess_pgn_reader/services/sound_service.dart';
+import 'package:chess_pgn_reader/services/android_sound.dart';
 import 'package:chess_pgn_reader/widgets/chess_board_widget.dart';
 
 /// 10.10.0: Instagram'a ekran kaydıyla paylaşılan oyunlar için —
@@ -238,6 +240,26 @@ void main() {
       testWidgets('3B kayıt iki düelloyu ve son konumu korur, açılış=$opening',
           (tester) async {
         _settings.cinematic = true;
+        _settings.soundEnabled = true;
+        _settings.army = ArmySet.fantasy;
+        final sounds = <String>[];
+        final previous = SoundService.useSoundPool;
+        SoundService.useSoundPool = true;
+        AndroidSound.instance.reset();
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(AndroidSound.channel, (call) async {
+          if (call.method == 'load') return <String>[];
+          if (call.method == 'play') {
+            sounds.add((call.arguments as Map)['name'] as String);
+            return true;
+          }
+          return null;
+        });
+        addTearDown(() {
+          messenger.setMockMethodCallHandler(AndroidSound.channel, null);
+          AndroidSound.instance.reset();
+          SoundService.useSoundPool = previous;
+        });
         _settings.showCoordinates = false;
         _settings.selectGalleryBoard('fjord');
         const moves = ['e2e4', 'd7d5', 'e4d5', 'd8d5'];
@@ -247,6 +269,7 @@ void main() {
                 uciMoves: moves, sanMoves: const ['e4','d5','exd5','Qxd5'],
                 custom: true))
             : const GameScreen(uciMoves: moves, title: 'Kayıt'));
+        sounds.clear();
         await _openMenuItem(tester, t('record.menu'));
         await tester.pump(RecordingSession.settle);
         await tester.pump(RecordingSession.lead);
@@ -264,7 +287,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 1000));
         expect(_cursor(tester), 2);
         expect(duel, findsOneWidget);
-        await tester.pump(const Duration(milliseconds: 1000));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 900));
         await tester.pump();
         expect(_cursor(tester), 3);
         await tester.pump(const Duration(milliseconds: 1000));
@@ -272,6 +296,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 950));
         await tester.pump();
         expect(duel, findsNothing);
+        expect(sounds, [
+          '3d-march', '3d-march', '3d-armor', '3d-clash',
+          '3d-dragon', '3d-clash',
+        ]);
         await tester.pump(const Duration(milliseconds: 1700));
         expect(recorder.events.last, isNot('stop'));
         await tester.pump(const Duration(milliseconds: 400));

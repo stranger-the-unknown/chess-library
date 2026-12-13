@@ -13,6 +13,7 @@ class Encounter extends CustomPainter {
   final engine.Piece attacker;
   final engine.Piece defender;
   final Animation<double> motion;
+  static const contact = .55;
   static const sun = Color(0xFFFFCA69);
   static const moon = Color(0xFF78D6FF);
   static const frost = Color(0xFFEDFAFF);
@@ -173,8 +174,8 @@ class Encounter extends CustomPainter {
     final passing = marchWeight * math.cos(march * 4 * math.pi);
     final brace = pulse(.25, .465);
     final swing = pulse(.39, .665);
-    final charge = Curves.easeInOut.transform(phase(.37, .55));
-    final hit = phase(.55, .87);
+    final charge = Curves.easeInOut.transform(phase(.37, contact));
+    final hit = phase(contact, .87);
     final recoil = Curves.easeOut.transform(phase(.56, .76));
     final win = pulse(.68, .94);
     final stamp = pulse(.55, .65);

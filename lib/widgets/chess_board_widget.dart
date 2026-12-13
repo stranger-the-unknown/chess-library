@@ -139,11 +139,22 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
   engine.Piece? _captured;
   engine.Piece? _attacker;
   bool _duel = false;
+  bool _impactPending = false;
+
+  // Follow the actual animation clock. Undo, fast navigation and leaving
+  // the board must not leave a delayed impact behind.
+  void _onDuelFrame() {
+    if (!_impactPending || _animation.value < Encounter.contact) return;
+    _impactPending = false;
+    if (!widget.hidePieces) SoundService.instance.playDuelImpact();
+  }
+
   late List<engine.Piece?> _previousBoard;
 
   @override
   void initState() {
     super.initState();
+    _animation.addListener(_onDuelFrame);
     _previousBoard = List.of(widget.game.board);
   }
 
@@ -192,6 +203,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
         _duel = settings.playDuels &&
             _captured != null &&
             _captured!.color != piece.color;
+        _impactPending = _duel && settings.soundEnabled;
         _animation.duration = _duel
             ? SettingsService.duelTime
             : settings.moveTime;
@@ -211,6 +223,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
       // Geri giderken (animasyon kapalı) süren animasyon duruyor: eski
       // hamlenin uçan taşı yeni konumda başka bir taşı gizleyebiliyordu.
       _animationRun++;
+      _impactPending = false;
       _animation.stop();
       _animatingMove = null;
       _animatingPiece = null;

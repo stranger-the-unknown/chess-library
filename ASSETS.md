@@ -116,9 +116,9 @@ Dosya depoda değildir (`.gitignore`); üretimi
 [`assets/maia/README.md`](assets/maia/README.md) içinde anlatılır.
 Uygulamayla aynı lisans (AGPL-3.0) altında dağıtılır.
 
-## Sesler — `assets/sounds/` (10 dosya, ~74 KB)
+## Sesler — `assets/sounds/` (24 efekt)
 
-`tools/assets/make_sounds.py` ile sentezlenir; kayıt kullanılmaz. Aynı
+İlk 10 efekt `tools/assets/make_sounds.py` ile sentezlenir. Aynı
 dalgalar `assets/sounds/wav/` altında 16 bit WAV olarak da yazılır
 (~372 KB): Linux'ta sesleri sistemin komutu (`paplay`, `pw-play`, `aplay`)
 çalıyor ve MP3 bu komutlarda her dağıtımda açılmıyor.
@@ -127,6 +127,13 @@ Tahta bir taşın tahtaya vuruşu, inharmonik sönümlü modların üst üste
 binmesiyle modellenir; en tepede bant geçirgen süzülmüş kısa bir gürültü
 patlaması vuruş transiyentini verir. Çan benzeri sesler (terfi, bildirim,
 oyun başı/sonu) birkaç kısmi harmonikli tonlardan kurulur.
+
+Sinematik tahta için 14 ek efekt `tools/assets/make_cinematic_sounds.py`
+ile üretilir. İlk ses takımını oluşturduktan sonra proje kökünde
+`python3 tools/assets/make_cinematic_sounds.py` çalıştırın. NumPy ve
+GStreamer'ın `lamemp3enc` eklentisi gerekir. 3B efektlerde de Android
+ve Linux için 44,1 kHz tek kanallı 16 bit WAV, Windows için MP3 bulunur.
+Düellonun başlangıç ve temas sesleri ayrı dosyalardır.
 
 ## Tahtalar — `assets/boards/`
 

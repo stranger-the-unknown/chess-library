@@ -476,7 +476,7 @@ class _GameScreenState extends State<GameScreen> {
       // 10.9.0'dan beri ayarla ("Deneme hamlesinde motoru aç").
       if (!_blindfold && SettingsService.instance.exploreStartsEngine) _analysisOn = true;
     });
-    SoundService.instance.playForSan(entry.san);
+    SoundService.instance.playForSan(entry.san, hidden: _hidden);
     _afterPositionChanged();
   }
 
@@ -752,7 +752,8 @@ class _GameScreenState extends State<GameScreen> {
     if (gameOver) {
       SoundService.instance.playGameEnd();
     } else {
-      SoundService.instance.playForSan(entry.san, opponent: opponent);
+      SoundService.instance.playForSan(entry.san,
+          opponent: opponent, hidden: _hidden, animate: _animateBoard);
     }
 
     // Oyun sürerken ekran açık kalsın, bitince bıraksın.
