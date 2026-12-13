@@ -309,12 +309,7 @@ class LinuxScreenRecorder {
         // Süreç kendiliğinden kapandı. Pencere kapanınca düzgün biter;
         // bir hatayla ölürse dosyanın dizini yazılmaz ve video oynamaz.
         // Eskiden dosya boş değilse "kaydedildi" deniyordu.
-        final saved = _finished();
-        final path = _path;
-        onExit?.call(
-            saved != null && path != null && hasIndex(File(path))
-                ? saved
-                : null);
+        onExit?.call(_finished());
       }
     }));
     final error = await playing.future
@@ -357,11 +352,12 @@ class LinuxScreenRecorder {
         reader.setPositionSync(offset);
         final header = reader.readSync(8);
         if (header.length < 8) return false;
-        if (String.fromCharCodes(header.sublist(4, 8)) == 'moov') return true;
+        final index = String.fromCharCodes(header.sublist(4, 8)) == 'moov';
         var size = (header[0] << 24) |
             (header[1] << 16) |
             (header[2] << 8) |
             header[3];
+        final headerSize = size == 1 ? 16 : 8;
         if (size == 1) {
           // 64 bitlik boyut.
           final big = reader.readSync(8);
@@ -372,7 +368,8 @@ class LinuxScreenRecorder {
           }
         }
         // 0: kutu dosyanın sonuna kadar (kapatılmamış `mdat`).
-        if (size < 8) return false;
+        if (size < headerSize || size > length - offset) return false;
+        if (index) return size > headerSize;
         offset += size;
       }
       return false;
@@ -389,7 +386,7 @@ class LinuxScreenRecorder {
     final path = _path;
     if (path == null) return null;
     final file = File(path);
-    if (!file.existsSync() || file.lengthSync() == 0) return null;
+    if (!hasIndex(file)) return null;
     return _shown;
   }
 }

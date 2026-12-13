@@ -204,6 +204,39 @@ void main() {
     expect(settings.boardSurface, 'wood2');
   });
 
+  test('all gallery boards keep independent surfaces and readable rails', () async {
+    settings.cinematic = true;
+    settings.boardTheme = 'wood2';
+    for (final name in BoardAssets.boards) {
+      settings.selectGalleryBoard(name);
+      expect(settings.boardSurface, name);
+      final frame = BoardPlinth(BoardModel.gallery,
+          surface: name, flipped: false, coordinates: true);
+      expect(BoardAssets.contrastRatio(frame.rail.toARGB32(), frame.ink.toARGB32()),
+          greaterThanOrEqualTo(4.5), reason: name);
+    }
+    await pumpEventQueue();
+    await settings.load();
+    expect(settings.boardSurface, BoardAssets.boards.last);
+    settings.cinematic = false;
+    expect(settings.boardSurface, 'wood2');
+  });
+
+  testWidgets('the coordinate switch reaches every 3D frame', (tester) async {
+    settings.cinematic = true;
+    for (final model in BoardModel.values) {
+      settings.boardModel = model;
+      for (final visible in [true, false]) {
+        settings.showCoordinates = visible;
+        await tester.pumpWidget(MaterialApp(home: ChessBoardWidget(
+            game: engine.ChessGame(), flipped: true)));
+        final frame = tester.widget<CustomPaint>(find.byWidgetPredicate(
+            (w) => w is CustomPaint && w.painter is BoardPlinth));
+        expect((frame.painter as BoardPlinth).coordinates, visible);
+      }
+    }
+  });
+
   test('perspective round trip on every square', () {
     final camera = BoardCamera(360);
     for (int i = 0; i < 64; i++) {

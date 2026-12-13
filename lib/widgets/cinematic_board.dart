@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import '../models/chess_engine.dart' as engine;
-import '../services/settings_service.dart' show ArmySet, BoardModel;
+import '../services/settings_service.dart' show ArmySet, BoardModel, BoardAssets;
 import 'army_sheet.dart';
 
 part 'board_model.dart';

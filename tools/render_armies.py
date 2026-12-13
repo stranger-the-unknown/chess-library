@@ -36,6 +36,9 @@ if name == 'fantasy':
 if name == 'modern':
     colors = [mat('28936b'), mat('db5827')]
     glass, amber = mat('184569', .52), mat('ffbd46')
+# Light and dark uniforms stay readable from either end of the board.
+ceramic, graphite = mat('fffdf6'), mat('242738')
+porcelain = mat('ffead5')
 N = 12
 
 
@@ -164,7 +167,7 @@ def model(k,step,hit):
     y = 7 if mounted else 0
     hip = mount(elephant,step,hit) if mounted else 43+abs(step)*2
     z = hip+25
-    armor = gold if east else (steel if team==0 else iron)
+    armor = uniform if not east or team == 0 else iron
     for s in [-1,1]:
         foot = (s*(25 if elephant else 18),1,hip-28) if mounted else (s*(6 if staff else 9),s*(4 if staff else 5+step*16),4+max(0,step*s)*9)
         knee = (foot[0],-8,hip-11) if mounted else (s*(6 if staff else 10),foot[1]*.6-(3 if staff else 6),24+max(0,step*s)*7)
@@ -180,10 +183,10 @@ def model(k,step,hit):
     form(gold,[(0,y,hem,radius+.6,radius*.85+.6),(0,y,hem+2,radius,radius*.85)],18)
     form(cloth if staff or east else armor,[(0,y,hip,12,10),(0,y,hip+7,11,10),(0,y,z-4,17,12),(0,y,z,16,10),(0,y,z+4,7,7)])
     ball(gold,0,y,hip+3,14,12,3)
-    ball(white if k==5 else gold,0,y,z,17,12,5)
+    ball(uniform if k==5 else gold,0,y,z,17,12,5)
     bottom = 5 if staff else hip-7
     b = y+18+step*3+hit*5
-    form(cloth,[(0,b,bottom,19,4),(0,y+12,z-13,17,5),(0,y+7,z,15,4)])
+    form(uniform,[(0,b,bottom,19,4),(0,y+12,z-13,17,5),(0,y+7,z,15,4)])
     form(gold,[(0,b,bottom,19.6,4.5),(0,b,bottom+2,19.6,4.5)])
     for s in [-1,1]:
         rod(gold,(s*8,y+15,z-8),(0,y+20,z-19),1.6)
@@ -191,7 +194,7 @@ def model(k,step,hit):
         rod(gold,(0,y+16,z-6),(0,y+20,z-32),1.7)
     h = z+13
     if staff:
-        ball(skin,0,y-1,h,8.3,9,10)
+        ball(face_tone,0,y-1,h,8.3,9,10)
         ball(wood if k==4 else white,0,y+4,h,9,6,10)
         if k==4:
             rod(wood,(0,y+6,h+3),(0,y+19,h-26),8,4)
@@ -202,7 +205,7 @@ def model(k,step,hit):
             if k==4:
                 rod(wood,(s*7,y+2,h+3),(s*9,y+10,h-24),4,2)
         if mage:
-            rod(white,(0,y,h+5),(0,y,h+26),11,.1)
+            rod(uniform,(0,y,h+5),(0,y,h+26),11,.1)
             rod(gold,(0,y-11,h+5),(0,y,h+26),1.2)
         else:
             rod(gold,(0,y,h+5),(0,y,h+12),9,11)
@@ -261,8 +264,8 @@ def model(k,step,hit):
 
 def flying_beast(dragon, step, strike):
     # Flight phases change the wings, feet, tail and the line of the neck.
-    body = cloth if dragon else wood
-    crest = gold if dragon else white
+    body = uniform if dragon else wood
+    crest = gold if dragon else uniform
     h = 52 + 4*step + 6*strike
     ball(body, 0, 2, h, 21, 32, 21)
     ball(crest, 0, -14, h-5, 14, 17, 16)
@@ -295,7 +298,7 @@ def flying_beast(dragon, step, strike):
                     rod(gold, p, tip, 1.6, .4)
             else:
                 p = (side*(24+5*i), 6, h+20+5*i+step*10)
-                rod(white if i%2 else cloth, p, tip, 6, .6)
+                rod(uniform if i%2 else cloth, p, tip, 6, .6)
                 rod(gold, p, (tip[0], y-10, tip[2]+12), 2.8, .5)
     tail = (0, 25, h)
     for i in range(1, 8):
@@ -307,7 +310,7 @@ def flying_beast(dragon, step, strike):
     z = h+(35 if dragon else 28)-strike*15
     y = -28-strike*16
     rod(crest, (0,-14,h), (0,y,z), 16, 12)
-    ball(body if dragon else white, 0,y,z, 16,17,16)
+    ball(body if dragon else uniform, 0,y,z, 16,17,16)
     if dragon:
         ball(cloth, 0,y-15,z-4, 13,17,8)
         ball(gold, 0,y-17,z-10-strike*5, 11,14,3)
@@ -333,8 +336,8 @@ def tree_keep(step, hit):
         ball(gold, x*1.3,y*1.3,65,3)
     rod(wood,(0,0,14),(0,0,74),16,11)
     rod(gold,(0,0,42),(0,0,47),21)
-    rod(white,(0,0,47),(0,0,66),20,18)
-    ball(cloth,0,0,85,25,25,15)
+    rod(uniform,(0,0,47),(0,0,66),20,18)
+    ball(uniform,0,0,85,25,25,15)
     rod(gold,(0,0,86),(0,0,116),11,.2)
 
 
@@ -364,9 +367,9 @@ def woodland(k, step, hit):
     form(cloth, [(0,4,24,18,16),(0,0,45,11,10),(0,0,z,17,12)])
     ball(leather,0,0,44,15,12,4)
     ball(gold,0,-12,44,4)
-    form(cloth,[(0,19+step*5,12,21,4),(0,8,z,15,5)])
+    form(uniform,[(0,19+step*5,12,21,4),(0,8,z,15,5)])
     ball(gold,0,15,56,4,3,10)
-    ball(skin if elf else iron,0,0,z+13,10,11,13)
+    ball(face_tone,0,0,z+13,10,11,13)
     if elf:
         ball(white,0,5,z+17,11,10,11)
         rod(white,(0,10,z+18),(0,17,z-10),8,3)
@@ -375,11 +378,11 @@ def woodland(k, step, hit):
             rod(gold,(8+i*4,16,73),(16+i*4,16,97),1)
             rod(cloth,(13+i*4,16,89),(16+i*4,16,99),2)
     else:
-        ball(cloth,0,0,z+17,12,13,9)
-        ball(black,0,-8,z+13,10,6,4)
+        ball(uniform,0,0,z+20,12,13,8)
+        ball(face_tone,0,-8,z+13,10,6,6)
     for s in (-1,1):
-        ball(black if elf else gold,s*4,-11 if elf else -14,z+13,1.6)
-        rod(skin if elf else gold,(s*8,0,z+13),(s*22,5,z+(21 if elf else 31)),4,.15)
+        ball(black,s*4,-11 if elf else -14,z+13,1.6)
+        rod(face_tone if elf else gold,(s*8,0,z+13),(s*22,5,z+(21 if elf else 31)),4,.15)
         hand = (s*20,-15-hit*12-step*s*5,z-15+hit*13)
         rod(cloth,(s*13,0,z-1),hand,6,4)
         ball(gold,s*15,0,z,6,8,6)
@@ -394,7 +397,8 @@ def woodland(k, step, hit):
             rod(white,*tips,.65)
         if not elf and s==-1:
             rod(gold,p,p+V((0,-3,0)),17)
-            ball(cloth,*(p+V((0,-4,0))),15,5,15)
+            ball(uniform,*(p+V((0,-4,0))),15,5,15)
+            ball(accent,*(p+V((0,-9,0))),8,2,8)
         if not elf and s==1:
             rod(steel,p,p+V((0,-10-hit*25,40-hit*30)),4,.2,4)
 
@@ -422,7 +426,7 @@ def vehicle(tank, step, hit):
             for y in [-27,27]:
                 wheel(26*s,y,15,14)
     block(iron,0,0,z-7,26,41,8)
-    block(cloth,0,0,z,25,42,8)
+    block(uniform,0,0,z,25,42,8)
     for s in [-1,1]:
         block(white, s*18,-42,z,5,2,3)
         block(amber, s*18,42,z,5,2,3)
@@ -430,14 +434,14 @@ def vehicle(tank, step, hit):
         rod(black,(0,1,z+8),(0,1,z+13),24,sides=16)
         form(cloth,[(0,1,z+13,30,30),(0,1,z+27,23,23)],8,pi/8)
         rod(iron,(0,4,z+27),(0,4,z+32),12)
-        rod(cloth,(0,4,z+32),(0,4,z+35),10)
+        rod(uniform,(0,4,z+32),(0,4,z+35),10)
         rod(iron,(0,-19,z+20),(0,-62+9*hit,z+24),5)
         rod(black,(0,-59+9*hit,z+24),(0,-66+9*hit,z+24),6)
         for s in [-1,1]:
             block(gold,s*13,-30,z+8,4,9,1)
     else:
         block(glass,0,5,z+19,21,22,13)
-        block(cloth,0,5,z+33,24,24,3)
+        block(uniform,0,5,z+33,24,24,3)
         for s in [-1,1]:
             for y in [-17,27]:
                 block(iron,21*s,y,z+19,1.5,1.5,13)
@@ -450,7 +454,7 @@ def vehicle(tank, step, hit):
 
 def helicopter(step, hit):
     z = 55 + 6*step + 7*hit
-    ball(cloth,0,-8,z,25,38,22)
+    ball(uniform,0,-8,z,25,38,22)
     ball(glass,0,-28,z+4,23,22,17)
     rod(iron,(0,-50,z),(0,-29,z+21),2)
     rod(cloth,(0,15,z),(0,60,z+9),12,4)
@@ -490,8 +494,8 @@ def scout_drone(step, hit):
         rod(iron,(sx*11,1,z-6),(sx*20,1,z-22),3)
         rod(black,(sx*20,-12,z-22),(sx*20,12,z-22),3)
     ball(black,0,0,z-3,24,24,12)
-    ball(cloth,0,0,z+4,25,26,13)
-    block(white,0,3,z+16,4,10,1)
+    ball(uniform,0,0,z+4,25,26,13)
+    block(accent,0,3,z+16,4,10,1)
     for sy in (-1,1):
         ball(amber,0,sy*23,z+4,10,3,3)
     ball(iron,0,-12,z-12,15,16,14)
@@ -517,7 +521,7 @@ def modern(k, step, hit):
         rod(iron,leg,(s*7,0,44),6,7)
         ball(black,leg[0],leg[1]-3,leg[2],6,10,5)
         rod(black,leg,V(leg)+V((0,0,10)),6.5)
-    form(cloth,[(0,0,36,15,11),(0,0,51,13,10),(0,0,z,18,11)],10)
+    form(uniform,[(0,0,36,15,11),(0,0,51,13,10),(0,0,z,18,11)],10)
     ball(black,0,0,44,15,12,4)
     block(gold,0,-12,44,3,1.5,2)
     if chief:
@@ -527,28 +531,30 @@ def modern(k, step, hit):
         for h in (51,55,59):
             ball(gold,0,-11,h,1.5)
         for y in [-10,11]:
-            block(gold,0,y,z-7,7,1.2,1.4)
+            block(cloth,0,y,z-7,7,1.2,1.4)
     else:
         block(iron,0,10,z-12,13,7,15)
-        block(cloth,0,16,z-11,12,4,13)
-        block(cloth,0,-10,z-9,11,3,9)
+        block(uniform,0,16,z-11,12,4,13)
+        block(accent,0,20,z-5,12,1,3)
+        block(uniform,0,-10,z-9,11,3,9)
+        block(accent,0,-13,z-4,11,1,3)
         for y in [-14,21]:
             for i in range(2):
                 for s in (-1,1):
                     rod(gold,(s*6,y,z-5-i*5),(0,y,z-9-i*5),1.25)
     h=z+13
-    ball(skin,0,0,h,10,10,11)
+    ball(face_tone,0,0,h,10,10,11)
     if chief:
         ball(iron,0,0,h+6,13,13,4)
-        ball(cloth,0,0,h+10,15,14,5)
+        ball(uniform,0,0,h+10,15,14,5)
         ball(black,0,-9,h+4,12,8,2)
         ball(gold,0,-13,h+10,3)
         for s in (-1,1):
             ball(black,s*4,-9,h,2)
     else:
-        ball(cloth,0,0,h+5,13,13,10)
-        ball(black,0,0,h+1,13,14,4)
-        ball(glass,0,-9,h,11,7,4)
+        ball(uniform,0,0,h+5,13,13,10)
+        ball(accent,0,0,h+3,13,14,2)
+        ball(glass,0,-9,h+1,11,7,3)
         for s in (-1,1):
             ball(iron,s*11,0,h,3,6,7)
     for s in (-1,1):
@@ -568,7 +574,10 @@ pitch=.30
 tile=166
 for row in range(20):
     team,pose=divmod(row,10)
-    cloth=colors[team]
+    accent = colors[team]
+    uniform = ceramic if team == 0 else graphite
+    face_tone = porcelain if team == 0 else skin
+    cloth = accent
     for k in range(6):
         verts,faces,ids_mat=[],[],[]
         builder = {'fantasy': woodland, 'modern': modern}.get(name, model)

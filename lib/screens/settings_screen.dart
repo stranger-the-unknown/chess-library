@@ -22,7 +22,7 @@ import '../widgets/picker_panel.dart';
 import '../widgets/piece_widget.dart';
 import '../widgets/cursors.dart';
 import '../widgets/board_background.dart';
-import '../widgets/cinematic_board.dart' show TileFinish;
+import '../widgets/cinematic_board.dart' show TileFinish, BoardPlinth, BoardCamera;
 
 /// Görünüm ve davranış ayarları.
 class SettingsScreen extends StatefulWidget {
@@ -178,7 +178,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             avatar: ClipOval(child: SizedBox.square(
                               dimension: 22,
                               child: Stack(fit: StackFit.expand, children: [
-                                BoardBackground(board: model.surface ?? _settings.boardTheme),
+                                BoardBackground(board: model == BoardModel.gallery
+                                    ? _settings.galleryBoard
+                                    : model.surface ?? _settings.boardTheme),
                                 if (model != BoardModel.current)
                                   CustomPaint(painter: TileFinish(model)),
                               ]),
@@ -188,9 +190,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               BoardModel.walnut => t('studio.walnut'),
                               BoardModel.palace => t('studio.palace'),
                               BoardModel.obsidian => t('studio.obsidian'),
+                              BoardModel.gallery => _settings.boardModel == model
+                                  ? '${t('studio.gallery')} · ${BoardAssets.label(_settings.galleryBoard)}'
+                                  : t('studio.gallery'),
                             }),
                             selected: _settings.boardModel == model,
-                            onSelected: (_) => _settings.boardModel = model,
+                            onSelected: (_) {
+                              if (model == BoardModel.gallery) {
+                                _pickBoard(gallery: true);
+                              } else {
+                                _settings.boardModel = model;
+                              }
+                            },
                           ),
                       ]),
                     ]),
@@ -764,17 +775,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _pickBoard() async {
+  Future<void> _pickBoard({bool gallery = false}) async {
     await showPickerPanel(
       context,
-      title: t('settings.boardTheme'),
+      title: t(gallery ? 'studio.gallery' : 'settings.boardTheme'),
       builder: (context, controller, padding) => LayoutBuilder(
         builder: (context, constraints) {
           const maxExtent = 170.0;
           const spacing = 12.0;
           // Kare tahta + etiket + palet. Expanded yok: palet eklendiğinde
           // tahta dikdörtgene uzamasın.
-          const extraHeight = 48.0;
+          final extraHeight = gallery ? 28.0 : 48.0;
           final inner = math.max(
             1.0,
             constraints.maxWidth - padding.horizontal,
@@ -800,7 +811,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               itemCount: BoardAssets.boards.length,
               itemBuilder: (context, index) {
                 final name = BoardAssets.boards[index];
-                final selected = name == _settings.boardTheme;
+                final selected = gallery
+                    ? _settings.boardModel == BoardModel.gallery &&
+                        name == _settings.galleryBoard
+                    : name == _settings.boardTheme;
                 // Kendi Material'ı olmadan InkWell, mürekkebi kaydırma
                 // alanının dışındaki üst Material'a çiziyor; panelin
                 // kenarında yarısı görünen bir tahtaya dokununca vurgu
@@ -813,6 +827,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     mouseCursor: kClickable,
                     borderRadius: BorderRadius.circular(12),
                     onTap: () {
+                      if (gallery) {
+                        _settings.selectGalleryBoard(name);
+                        Navigator.pop(context);
+                        return;
+                      }
                       _settings.boardTheme = name;
                       setSheetState(() {});
                     },
@@ -831,10 +850,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             ),
                             clipBehavior: Clip.antiAlias,
-                            child: BoardBackground(
-                              board: name,
-                              fit: BoxFit.cover,
-                            ),
+                            child: gallery
+                                ? LayoutBuilder(builder: (_, box) {
+                                    return CustomPaint(
+                                      painter: BoardPlinth(BoardModel.gallery,
+                                          surface: name, flipped: false,
+                                          coordinates: _settings.showCoordinates),
+                                      child: BoardCamera(box.maxWidth).surface(
+                                        CustomPaint(
+                                          foregroundPainter: const TileFinish(BoardModel.gallery),
+                                          child: BoardBackground(board: name),
+                                        ),
+                                      ),
+                                    );
+                                  })
+                                : BoardBackground(board: name, fit: BoxFit.cover),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -844,6 +874,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 11.5),
                         ),
+                        if (!gallery) ...[
                         const SizedBox(height: 4),
                         SizedBox(
                           height: 18,
@@ -890,6 +921,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                         ),
+                        ],
                       ],
                     ),
                   ),

@@ -695,6 +695,9 @@ class _GameScreenState extends State<GameScreen> {
           _goTo(-1);
         },
         watch: _watchToEnd,
+        finalAnimation: () => _hidden || _history.isEmpty
+            ? Duration.zero
+            : SettingsService.instance.recordingFinish(_history.last.san),
         stopWatch: _stopAutoPlay,
         setLocked: (locked) {
           if (!mounted) return;

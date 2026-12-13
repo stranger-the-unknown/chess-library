@@ -70,6 +70,31 @@ void main() {
     view.resetPadding();
   });
 
+  testWidgets('3B galeri ayrı kaydedilir, koordinat anahtarı korunur', (tester) async {
+    await _pumpSettings(tester, 24);
+    final settings = SettingsService.instance;
+    settings.boardTheme = 'wood2';
+    settings.cinematic = true;
+    await tester.pumpAndSettle();
+    final coords = find.text(t('settings.coordinates'));
+    await tester.ensureVisible(coords);
+    await tester.pumpAndSettle();
+    await tester.tap(coords);
+    await tester.pumpAndSettle();
+    expect(settings.showCoordinates, isFalse);
+    final gallery = find.text(t('studio.gallery'));
+    await tester.ensureVisible(gallery);
+    await tester.pumpAndSettle();
+    await tester.tap(gallery);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(BoardAssets.label('green')).last);
+    await tester.pumpAndSettle();
+    await settings.load();
+    expect(settings.boardSurface, 'green');
+    expect(settings.boardTheme, 'wood2');
+    expect(settings.showCoordinates, isFalse);
+  });
+
   testWidgets('tahta seçici gezinme çubuğunun altına uzanmaz', (tester) async {
     const inset = 48.0;
 

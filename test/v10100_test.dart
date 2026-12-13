@@ -17,6 +17,7 @@ import 'package:chess_pgn_reader/services/engine/search_result.dart';
 import 'package:chess_pgn_reader/services/recording_session.dart';
 import 'package:chess_pgn_reader/services/screen_recording.dart';
 import 'package:chess_pgn_reader/widgets/move_list.dart';
+import 'package:chess_pgn_reader/widgets/cinematic_board.dart';
 import 'package:chess_pgn_reader/services/settings_service.dart';
 import 'package:chess_pgn_reader/widgets/chess_board_widget.dart';
 
@@ -232,6 +233,55 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 5));
     }, skip: _noRecordMenu);
+
+    for (final opening in [false, true]) {
+      testWidgets('3B kayıt iki düelloyu ve son konumu korur, açılış=$opening',
+          (tester) async {
+        _settings.cinematic = true;
+        _settings.showCoordinates = false;
+        _settings.selectGalleryBoard('fjord');
+        const moves = ['e2e4', 'd7d5', 'e4d5', 'd8d5'];
+        await _pump(tester, opening
+            ? OpeningStudyScreen(opening: Opening(
+                id: 'sc', eco: 'B01', family: 'İskandinav', variation: '',
+                uciMoves: moves, sanMoves: const ['e4','d5','exd5','Qxd5'],
+                custom: true))
+            : const GameScreen(uciMoves: moves, title: 'Kayıt'));
+        await _openMenuItem(tester, t('record.menu'));
+        await tester.pump(RecordingSession.settle);
+        await tester.pump(RecordingSession.lead);
+        expect(_cursor(tester), 0);
+        final frame = find.byWidgetPredicate(
+            (w) => w is CustomPaint && w.painter is BoardPlinth);
+        final plinth = tester.widget<CustomPaint>(frame).painter as BoardPlinth;
+        expect(plinth.surface, 'fjord');
+        expect(plinth.coordinates, isFalse);
+        final duel = find.byWidgetPredicate(
+            (w) => w is CustomPaint && w.painter is Encounter);
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 1000));
+        expect(_cursor(tester), 2);
+        expect(duel, findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 1000));
+        await tester.pump();
+        expect(_cursor(tester), 3);
+        await tester.pump(const Duration(milliseconds: 1000));
+        expect(duel, findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 950));
+        await tester.pump();
+        expect(duel, findsNothing);
+        await tester.pump(const Duration(milliseconds: 1700));
+        expect(recorder.events.last, isNot('stop'));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump();
+        expect(recorder.events.last, 'stop');
+        expect(_locked(tester), isFalse);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 5));
+      });
+    }
 
     testWidgets('kayıt sırasında dokunmak izlemeyi bozmuyor', (tester) async {
       await _pump(tester, _game);
@@ -628,7 +678,8 @@ void main() {
         process = _FakeProcess(onInterrupt: () {
           final location =
               arguments.firstWhere((a) => a.startsWith('location='));
-          File(location.substring(9)).writeAsStringSync('mp4');
+          File(location.substring(9)).writeAsBytesSync(
+              [0, 0, 0, 12, ...'moov'.codeUnits, 0, 0, 0, 0]);
         });
         return process;
       };
@@ -684,6 +735,8 @@ void main() {
         return exited.future.timeout(const Duration(seconds: 2));
       }
 
+      expect(await exitWith([...box('ftyp'), ...box('moov').take(10)], 0),
+          isNull, reason: 'yarım kalmış dizin oynatılamaz');
       expect(await exitWith([...box('ftyp'), ...box('mdat')], 1), isNull,
           reason: 'dizini olmayan dosya oynamaz');
       expect(await exitWith([...box('ftyp'), ...box('mdat'), ...box('moov')], 0),

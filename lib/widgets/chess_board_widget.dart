@@ -192,9 +192,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
             _captured!.color != piece.color;
         _animation.duration = _duel
             ? SettingsService.duelTime
-            : settings.cinematic
-                ? Duration(milliseconds: settings.soldiers ? 460 : 340)
-                : const Duration(milliseconds: 170);
+            : settings.moveTime;
         _animatingMove = current;
         _animatingPiece = piece;
         _animation.forward(from: 0).whenComplete(() {
@@ -633,6 +631,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
           child: CustomPaint(
             painter: BoardPlinth(
               settings.boardModel,
+              surface: settings.boardSurface,
               flipped: widget.flipped,
               coordinates: settings.showCoordinates,
             ),

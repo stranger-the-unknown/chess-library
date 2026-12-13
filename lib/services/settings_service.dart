@@ -53,7 +53,8 @@ enum BoardModel {
   current(null),
   walnut('dark_wood'),
   palace('blue_marble'),
-  obsidian('slate');
+  obsidian('slate'),
+  gallery('malachite');
 
   const BoardModel(this.surface);
   final String? surface;
@@ -90,6 +91,7 @@ class SettingsService extends ChangeNotifier {
   bool _soldiers = true;
   ArmySet _army = ArmySet.citadel;
   BoardModel _boardModel = BoardModel.current;
+  String _galleryBoard = BoardModel.gallery.surface!;
   bool _showCoordinates = true;
 
   /// Tahta boyutu seçeneği (0 küçük, 1 orta, 2 büyük). Yalnızca iki
@@ -170,13 +172,27 @@ class SettingsService extends ChangeNotifier {
   bool get cinematic => _cinematic;
   ArmySet get army => _army;
   BoardModel get boardModel => _boardModel;
-  String get boardSurface =>
-      _cinematic ? _boardModel.surface ?? _boardTheme : _boardTheme;
+  String get galleryBoard => _galleryBoard;
+  String get boardSurface {
+    if (!_cinematic) return _boardTheme;
+    if (_boardModel == BoardModel.gallery) return _galleryBoard;
+    return _boardModel.surface ?? _boardTheme;
+  }
   bool get soldiers => _soldiers;
   bool get duels => _duels;
   bool get playDuels => _cinematic && _duels && _animateMoves;
 
   static const duelTime = Duration(milliseconds: 1920);
+
+  Duration get moveTime => cinematic
+      ? Duration(milliseconds: soldiers ? 460 : 340)
+      : const Duration(milliseconds: 170);
+
+  // On recordings the two-second hold starts after the final 3D animation.
+  Duration recordingFinish(String san) {
+    if (!cinematic || !animateMoves || san.isEmpty) return Duration.zero;
+    return playDuels && san.contains('x') ? duelTime : moveTime;
+  }
 
   Duration moveDelay(String san, Duration pace) =>
       playDuels && san.contains('x') && pace < duelTime
@@ -261,6 +277,10 @@ class SettingsService extends ChangeNotifier {
         storedBoard != null && BoardAssets.boards.contains(storedBoard)
             ? storedBoard
             : _defaultBoardTheme;
+    final gallery = _string(prefs, 'galleryBoard');
+    _galleryBoard = gallery != null && BoardAssets.boards.contains(gallery)
+        ? gallery
+        : BoardModel.gallery.surface!;
     final storedModel = _string(prefs, 'boardModel');
     _boardModel = BoardModel.values.firstWhere((model) => model.name == storedModel,
         orElse: () => BoardModel.current);
@@ -425,6 +445,13 @@ class SettingsService extends ChangeNotifier {
     _boardTheme = value;
     _set('boardTheme', value);
     notifyListeners();
+  }
+
+  void selectGalleryBoard(String board) {
+    if (!BoardAssets.boards.contains(board)) return;
+    _galleryBoard = board;
+    _set('galleryBoard', board);
+    boardModel = BoardModel.gallery;
   }
 
   set boardModel(BoardModel value) {

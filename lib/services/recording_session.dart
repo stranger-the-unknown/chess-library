@@ -84,6 +84,7 @@ class RecordingSession {
     required VoidCallback rewind,
     required Future<void> Function() watch,
     required VoidCallback stopWatch,
+    Duration Function()? finalAnimation,
     required ValueChanged<bool> setLocked,
   }) async {
     if (active) return;
@@ -156,7 +157,16 @@ class RecordingSession {
           Future.any([work, outside.future]);
       await step(wait(lead));
       if (!outside.isCompleted) await step(watch());
-      if (!outside.isCompleted) await step(wait(tail));
+      if (!outside.isCompleted) {
+        final animation = finalAnimation?.call() ?? Duration.zero;
+        if (animation > Duration.zero) {
+          // watch() completes when the cursor moves. The animation starts
+          // on the following frame, not at the time of the cursor change.
+          await step(WidgetsBinding.instance.endOfFrame);
+          if (!outside.isCompleted) await step(wait(animation));
+        }
+        if (!outside.isCompleted) await step(wait(tail));
+      }
 
       final saved = stoppedOutside ? savedOutside : await recorder.stop();
       if (!context.mounted) return;

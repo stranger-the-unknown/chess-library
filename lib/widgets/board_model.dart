@@ -3,11 +3,13 @@ part of 'cinematic_board.dart';
 /// Rails and labels live outside the hit-tested playing plane.
 class BoardPlinth extends CustomPainter {
   const BoardPlinth(this.model,
-      {required this.flipped, required this.coordinates});
+      {required this.flipped, required this.coordinates, this.surface});
+  final String? surface;
   final BoardModel model;
   final bool flipped, coordinates;
 
   (Color, Color, Color, Color) get palette => switch (model) {
+        BoardModel.gallery => _galleryPalette(surface ?? model.surface!),
         BoardModel.current => const (
             Color(0xff30261e),
             Color(0xffdfb97b),
@@ -34,6 +36,37 @@ class BoardPlinth extends CustomPainter {
           ),
       };
 
+  // Use the square colours also for textured assets. Keep a dark rail and
+  // light lettering even for low-contrast boards such as Olive and Sand.
+  static (Color, Color, Color, Color) _galleryPalette(String name) {
+    final (light, dark) = BoardAssets.squareColors(name);
+    final wood = _timber.contains(name);
+    return (
+      Color.lerp(Color(dark), const Color(0xff0a0a10), .62)!,
+      wood
+          ? const Color(0xffe7af64)
+          : Color.lerp(Color(light), Color(dark), .3)!,
+      Color.lerp(Color(light), Colors.white, .65)!,
+      Color.lerp(Color(dark), const Color(0xff141624), .52)!,
+    );
+  }
+
+  static const _timber = {
+    'dark_wood',
+    'walnut',
+    'oak',
+    'wood',
+    'wood2',
+    'wood3',
+    'wood4',
+    'maple',
+    'maple2',
+    'olive',
+  };
+  bool get _wood =>
+      model == BoardModel.walnut ||
+      model == BoardModel.gallery && _timber.contains(surface);
+
   Color get ink => palette.$3;
   Color get rail => palette.$1;
   String file(int i) => 'abcdefgh'[flipped ? 7 - i : i];
@@ -48,6 +81,13 @@ class BoardPlinth extends CustomPainter {
         .map(camera.project)
         .toList();
     final outline = Path()..addPolygon(corners, true);
+    // Leave space for the back rank's crowns and wings below the top files.
+    final frame = Path()
+      ..addPolygon([
+        corners[0] - Offset(0, s * .042),
+        corners[1] - Offset(0, s * .042),
+        ...corners.skip(2),
+      ], true);
     final p = Paint();
     canvas.drawRRect(
         RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(s * .036)),
@@ -58,9 +98,9 @@ class BoardPlinth extends CustomPainter {
     p.style = PaintingStyle.stroke;
     p.strokeJoin =
         model == BoardModel.palace ? StrokeJoin.round : StrokeJoin.bevel;
-    void layer(double drop, double width, Color color) {
+    void layer(double drop, double width, Color color, {bool inner = false}) {
       canvas.drawPath(
-          outline.shift(Offset(0, s * drop)),
+          (inner ? outline : frame).shift(Offset(0, s * drop)),
           p
             ..strokeWidth = width * s
             ..color = color);
@@ -71,6 +111,7 @@ class BoardPlinth extends CustomPainter {
       BoardModel.palace => .021,
       BoardModel.obsidian => .012,
       BoardModel.current => .025,
+      BoardModel.gallery => _wood ? .031 : .019,
     };
     layer(thickness + .004, .094, const Color(0xff08080c));
     layer(thickness, .092, Color.lerp(wood, Colors.black, .55)!);
@@ -78,22 +119,29 @@ class BoardPlinth extends CustomPainter {
     layer(thickness * .48, .092, Color.lerp(wood, Colors.black, .34)!);
     layer(0, .093, edge);
     layer(0, .087, wood);
-    if (model == BoardModel.walnut) {
+    if (_wood) {
       for (int i = 0; i < 9; i++) {
         layer(.0008 * math.sin(i), .008 + i * .009,
             i.isEven ? const Color(0x0fffce9a) : const Color(0x17090000));
       }
     }
-    layer(0, .008, edge);
-    layer(0, .004, Color.lerp(wood, Colors.black, .55)!);
+    layer(0, .008, edge, inner: true);
+    layer(0, .004, Color.lerp(wood, Colors.black, .55)!, inner: true);
     p.style = PaintingStyle.fill;
     for (final corner in corners) {
       final x = corner.dx + (corner.dx < s / 2 ? -1 : 1) * s * .018;
-      final y = corner.dy + (corner.dy < s / 2 ? -1 : 1) * s * .018;
+      final y = corner.dy + (corner.dy < s / 2 ? -.061 : .018) * s;
       canvas.save();
       canvas.translate(x, y);
       canvas.rotate(math.pi / 4);
-      if (model == BoardModel.obsidian) {
+      if (model == BoardModel.gallery && !_wood) {
+        canvas.drawCircle(Offset.zero, s * .012, p..color = edge);
+        canvas.drawCircle(Offset.zero, s * .008, p..color = wood);
+        canvas.drawRect(
+            Rect.fromCenter(
+                center: Offset.zero, width: s * .008, height: s * .008),
+            p..color = edge);
+      } else if (model == BoardModel.obsidian) {
         canvas.drawCircle(Offset.zero, s * .007, p..color = edge);
       } else {
         final r = s * (model == BoardModel.palace ? .017 : .012);
@@ -123,6 +171,7 @@ class BoardPlinth extends CustomPainter {
 
     for (int i = 0; i < 8; i++) {
       final center = (i + .5) * s / 8;
+      label(file(i), camera.project(Offset(center, 0)) - Offset(0, s * .064));
       label(file(i), camera.project(Offset(center, s)) + Offset(0, s * .023));
       label(rank(i), camera.project(Offset(0, center)) - Offset(s * .023, 0));
       label(rank(i), camera.project(Offset(s, center)) + Offset(s * .023, 0));
@@ -132,6 +181,7 @@ class BoardPlinth extends CustomPainter {
   @override
   bool shouldRepaint(BoardPlinth oldDelegate) =>
       oldDelegate.model != model ||
+      oldDelegate.surface != surface ||
       oldDelegate.flipped != flipped ||
       oldDelegate.coordinates != coordinates;
 }

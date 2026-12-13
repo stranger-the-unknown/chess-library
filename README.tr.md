@@ -536,8 +536,10 @@ silmeden önce yedek al.
 
 - Oyun ekranının üstündeki **2B / 3B** düğmesi görünümü değiştirir.
   **Sinematik 3B tahta** açıkken piyadeler yürür, süvariler at sürer.
-  **3B tahta modeli** ayarı 2B tahta seçimini korur. Harf ve rakamlar çerçevede
-  yer alır ve tahtayla birlikte yön değiştirir.
+  **3B tahta galerisi** ile 44 zeminden birini 2B seçimini değiştirmeden
+  kullanabilirsin. **Mevcut tahta** seçimi 2B zemini izler.
+  Çerçevenin üstünde ve altında harfler, iki yanında rakamlar yer alır.
+  **Kare adlarını göster** ayarı iki görünümde de geçerlidir.
   **Canlı ordu** altında Kale Muhafızları, Fil Birliği, Ejderha Diyarı,
   Modern Ordu veya Minyatürler seçilebilir. İlk dört sette Blender modellerinin
   önceden çizilmiş kareleri kullanılır. Fil Birliği’nde fil binicisi,

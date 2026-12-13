@@ -561,6 +561,7 @@ class _StudyViewState extends State<_StudyView> {
           }
         },
         watch: _watchToEnd,
+        finalAnimation: () => SettingsService.instance.recordingFinish(_san(_cursor)),
         stopWatch: _stopAutoPlay,
         setLocked: (locked) {
           if (!mounted) return;
