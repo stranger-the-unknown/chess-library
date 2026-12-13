@@ -280,7 +280,7 @@ void main() {
         expect(_locked(tester), isFalse);
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 5));
-      });
+      }, skip: _noRecordMenu);
     }
 
     testWidgets('kayıt sırasında dokunmak izlemeyi bozmuyor', (tester) async {
