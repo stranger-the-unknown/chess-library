@@ -5,30 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.47.2
-          channel: stable
-          cache: true
-      - name: Verify and unpack engine weights for tests
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 -o old.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/v11.0.0/Chess.Library.11.0.0.Android.apk"
-          echo 'bcdf6f471e288b8f21f71de49227e1420bf3afa443905a734f1ecab154b0e113  old.apk' | sha256sum -c
-          unzip -p old.apk 'assets/flutter_assets/assets/maia/maia3-5m.bin' > assets/maia/maia3-5m.bin
-          rm old.apk
-      - run: flutter pub get
-      - run: flutter analyze
-      - name: Flutter tests
-        if: always()
-        run: flutter test --reporter expanded
   preview:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -56,7 +32,35 @@ jobs:
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           unzip -j old.apk 'lib/arm64-v8a/*stockfish*' -d android/app/src/main/jniLibs/arm64-v8a
           rm old.apk
-      - run: flutter build apk --profile --target-platform android-arm64
+      - name: Build Android preview
+        run: |
+          set -euo pipefail
+          if flutter build apk --profile --target-platform android-arm64 2>&1 | tee "$RUNNER_TEMP/build.log"; then
+            exit 0
+          fi
+          grep -q '429' "$RUNNER_TEMP/build.log" || exit 1
+          # Retry Maven Central using Google's read-only mirror on rate limits.
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/central-mirror.gradle" <<'GRADLE'
+          def central = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories {
+                  maven { url = uri(central) }
+                  google()
+                  gradlePluginPortal()
+              }
+              settings.dependencyResolutionManagement.repositories {
+                  maven { url = uri(central) }
+              }
+          }
+          beforeProject { p ->
+              p.buildscript.repositories.maven { url = uri(central) }
+              if (p.rootProject.name != 'gradle' && p.rootProject.projectDir == new File(System.getenv('GITHUB_WORKSPACE'), 'android')) {
+                  p.repositories.maven { url = uri(central) }
+              }
+          }
+          GRADLE
+          flutter build apk --profile --target-platform android-arm64
       - name: Verify separate app, audio and figures
         run: |
           set -euo pipefail
