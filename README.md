@@ -129,9 +129,8 @@ the buttons below step back and forward, or jump to the start or the end.
 
 **The ⋮ menu** — Save to a list, copy PGN / FEN, save the board as PNG,
 paste FEN, edit the position, and **Play the engine from here** (from the
-position on the board, with the side to move). In a saved game **Record
-the screen** is at the top; "Restart" is not there (use ⏮ to go back to
-the start).
+position on the board, with the side to move). In a saved game, recording options
+appear at the top on supported devices. Use ⏮ to go back to the start.
 
 The app opens on the tab you left it on (except Settings).
 
@@ -154,10 +153,23 @@ not want that, switch off Settings → Engine → **Turn the engine on for
 trial moves**. If you pause playback, try moves and then press play again,
 the game's own position comes back first and the next move follows.
 
-**Screen recording** — **Record the screen** in the ⋮ menu of the game
-screen and of the opening study screen plays the game or line from start
-to finish and takes the recording itself: no starting the recorder and
-pressing play at the start, no stopping it in time and trimming at the end.
+**Video recording** — On Android and Linux (X11), open the ⋮ menu on
+the game or opening study screen. Both options play the game or line
+from the start and save the MP4 automatically.
+
+- **Reels / Shorts** records the centered 9:16 area at 1080 × 1920, even
+  in a landscape window. The move strip shows only moves already played.
+  With **Show the result at the end** enabled, the result appears after
+  the final duel.
+- **Record the screen** keeps the screen or window aspect ratio. For a
+  landscape video, use this option with a landscape window.
+
+For a sharper vertical video, hold the phone upright or make the Linux
+window as tall as possible. Scaling up a small source can soften details.
+Keep the window size and screen orientation fixed during recording.
+On Android, use **Record the screen** if the device cannot encode
+1080 × 1920 H.264. On Linux, vertical recording requires the GStreamer
+`videocrop` element.
 
 1. The board goes back to the start. Android asks every time whether the
    screen may be recorded. The video's sound is made from the app's own

@@ -123,8 +123,8 @@ gidersin; alttaki düğmelerle bir ileri, bir geri, başa ya da sona gidersin.
 
 **⋮ menüsü** — Listeye kaydet, PGN / FEN kopyala, tahtayı PNG kaydet, FEN
 yapıştır, pozisyonu düzenle ve **Bu konumdan motora karşı oyna** (tahtadaki
-konumdan, sıradaki tarafla). Kayıtlı bir oyunda **Ekran kaydı al** en
-üsttedir; "Yeniden başlat" orada yoktur (başa dönmek için ⏮).
+konumdan, sıradaki tarafla). Kayıtlı bir oyunda desteklenen cihazlarda
+kayıt seçenekleri en üsttedir. Başa dönmek için ⏮ düğmesini kullan.
 
 Uygulama son açık bıraktığın sekmede açılır (Ayarlar hariç).
 
@@ -144,10 +144,23 @@ istemezsen Ayarlar → Motor → **Deneme hamlesinde motoru aç**'ı kapat.
 İzlemeyi durdurup hamle denedikten sonra devam edersen önce oyunun kendi
 konumuna dönülür, sıradaki hamle ondan sonra gelir.
 
-**Ekran kaydı** — Oyun ekranının ve açılış çalışma ekranının ⋮
-menüsündeki **Ekran kaydı al**, oyunu ya da varyantı baştan sona izletip
-kaydı kendisi alır: başta kaydı başlatıp oynatmaya basmak, sonda
-zamanında durdurmak ve fazlasını kırpmak gerekmez.
+**Video kaydı** — Android ve Linux'ta (X11) oyun veya açılış çalışma
+ekranındaki ⋮ menüsünden kayıt biçimini seç. Her iki seçenek de oyunu
+veya varyantı baştan sona oynatır ve MP4 dosyasını otomatik kaydeder.
+
+- **Reels / Shorts** ortadaki 9:16 alanı 1080 × 1920 piksel olarak
+  kaydeder. Yatay pencerede de dikey video üretir. Hamle çubuğunda
+  yalnızca oynanmış hamleler görünür. **Sonucu oyunun sonunda göster**
+  açıksa sonuç kartı son düellodan sonra belirir.
+- **Ekran kaydı al** ekran veya pencere oranını korur. Yatay bir video
+  için pencereyi yatay açıp bu seçeneği kullan.
+
+Dikey video için telefonu dik tut veya Linux'ta pencereyi olabildiğince
+yüksek aç. Küçük bir kaynak görüntü büyütüldüğünde ayrıntılar yumuşayabilir.
+Kayıt sırasında pencerenin boyutunu veya ekran yönünü değiştirme.
+Android'de 1080 × 1920 H.264 kodlama desteklenmiyorsa **Ekran kaydı al**
+ile devam edebilirsin. Linux'ta dikey video için GStreamer'ın
+`videocrop` bileşeni gerekir.
 
 1. Tahta başa sarılır. Android her seferinde "ekranı kaydetsin mi?" diye
    sorar. Videonun sesi uygulamanın kendi hamle seslerinden üretilir: her
