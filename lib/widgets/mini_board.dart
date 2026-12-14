@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../models/chess_engine.dart' as engine;
 import '../services/settings_service.dart';
 import 'piece_widget.dart';
+import 'static_board.dart';
+import 'board_background.dart';
 
 /// Bulmaca ve oyun listelerinde kullanılan küçük, etkileşimsiz tahta.
 ///
@@ -37,66 +39,46 @@ class MiniBoard extends StatelessWidget {
       game = null;
     }
 
-    final theme = boardTheme ?? SettingsService.instance.boardTheme;
-    final (light, dark) = BoardAssets.squareColors(theme);
+    final settings = SettingsService.instance;
+    return ListenableBuilder(
+        listenable: settings,
+        builder: (context, _) {
+          if (settings.cinematic) {
+            return SizedBox.square(
+                dimension: size,
+                child: StaticBoard3D(
+                    game: game, flipped: flipped, surface: boardTheme));
+          }
+          final theme = boardTheme ?? settings.boardTheme;
+          final (light, dark) = BoardAssets.squareColors(theme);
 
-    final square = size / 8;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: Stack(
-          children: [
-            CustomPaint(
-              size: Size(size, size),
-              painter: _MiniSquaresPainter(Color(light), Color(dark)),
-            ),
-            if (game != null)
-              for (int i = 0; i < 64; i++)
-                if (game.board[i] != null)
-                  Positioned(
-                    left: (flipped ? 7 - i % 8 : i % 8) * square,
-                    top: (flipped ? 7 - i ~/ 8 : i ~/ 8) * square,
-                    width: square,
-                    height: square,
-                    child: PieceWidget(piece: game.board[i]!, size: square),
+          final square = size / 8;
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Stack(
+                children: [
+                  CustomPaint(
+                    size: Size(size, size),
+                    painter: CheckerPainter(Color(light), Color(dark)),
                   ),
-          ],
-        ),
-      ),
-    );
+                  if (game != null)
+                    for (int i = 0; i < 64; i++)
+                      if (game.board[i] != null)
+                        Positioned(
+                          left: (flipped ? 7 - i % 8 : i % 8) * square,
+                          top: (flipped ? 7 - i ~/ 8 : i ~/ 8) * square,
+                          width: square,
+                          height: square,
+                          child:
+                              PieceWidget(piece: game.board[i]!, size: square),
+                        ),
+                ],
+              ),
+            ),
+          );
+        });
   }
-}
-
-class _MiniSquaresPainter extends CustomPainter {
-  final Color light;
-  final Color dark;
-
-  const _MiniSquaresPainter(this.light, this.dark);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cellW = size.width / 8;
-    final cellH = size.height / 8;
-    final paint = Paint();
-    for (int row = 0; row < 8; row++) {
-      for (int col = 0; col < 8; col++) {
-        paint.color = (row + col) % 2 == 0 ? light : dark;
-        canvas.drawRect(
-          Rect.fromLTRB(
-            col * cellW,
-            row * cellH,
-            (col + 1) * cellW,
-            (row + 1) * cellH,
-          ),
-          paint,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _MiniSquaresPainter oldDelegate) =>
-      oldDelegate.light != light || oldDelegate.dark != dark;
 }

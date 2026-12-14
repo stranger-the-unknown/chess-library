@@ -14,6 +14,10 @@ class Encounter extends CustomPainter {
   final engine.Piece defender;
   final Animation<double> motion;
   static const contact = .55;
+  // Fractions of the 1920 ms animation, shared with make_cinematic_sounds.py.
+  static const volley = [.335, .380, .425, .470, .515];
+  static const tankFlash = .442;
+
   static const sun = Color(0xFFFFCA69);
   static const moon = Color(0xFF78D6FF);
   static const frost = Color(0xFFEDFAFF);
@@ -166,7 +170,15 @@ class Encounter extends CustomPainter {
     final drone = modern && mage;
     final queen = type == engine.PieceType.queen;
     final king = type == engine.PieceType.king;
-    final ranged = mage || queen || king;
+    final tank = modern && tower;
+    final infantry = modern && type == engine.PieceType.pawn;
+    final dragon = frames?.army == ArmySet.fantasy && queen;
+    final ranged = mage || queen || king || infantry || tank;
+    final kick = infantry
+        ? volley.fold<double>(0, (v, start) => v + pulse(start, start + .039))
+        : tank
+            ? pulse(tankFlash, tankFlash + .084)
+            : 0.0;
     final colour = attacker.color == engine.Color.white ? sun : moon;
     final march = phase(.08, .33);
     final marchWeight = math.min(1.0, math.sin(march * math.pi) * 3);
@@ -195,25 +207,32 @@ class Encounter extends CustomPainter {
     c.drawPicture(_backdrop ??= _landscape());
 
     final advance = Curves.easeOut.transform(march);
-    final x = 44 +
-        advance * (ranged ? 61 : 75) -
-        brace * 16 +
-        charge *
-            (ranged
-                ? 13
-                : mount
-                    ? 54
-                    : tower
-                        ? 104
-                        : 68) +
-        recoil *
-            (mount
-                ? 63
-                : tower
-                    ? -32
+    final x = infantry || tank
+        ? 45 + (tank ? 76 : 55) * advance - kick * (tank ? 8 : 4) + 14 * recoil
+        : 44 +
+            advance *
+                (dragon
+                    ? 50
                     : ranged
-                        ? 17
-                        : -44);
+                        ? 61
+                        : 75) -
+            brace * 16 +
+            charge *
+                (ranged
+                    ? 13
+                    : mount
+                        ? 54
+                        : tower
+                            ? 104
+                            : 68) +
+            recoil *
+                (mount
+                    ? 63
+                    : tower
+                        ? -32
+                        : ranged
+                            ? 17
+                            : -44);
     final jump = modern
         ? (queen || drone ? (drone ? 44 : 26) * pulse(.23, .85) : 0.0)
         : tower
@@ -225,11 +244,26 @@ class Encounter extends CustomPainter {
                     : 0.0;
     final left = Offset(x, 315 - jump);
     final counter = pulse(.18, .435);
-    final approach = 302 - 18 * advance - counter * (ranged ? 54 : 43);
+    final approach = 302 -
+        18 * advance -
+        counter *
+            (tank
+                ? 14
+                : ranged
+                    ? 54
+                    : 43);
     final right = Offset(approach, 315);
     final shock = phase(.455, .56);
     final spell = phase(.419, .55);
-    final target = Offset(approach, tower ? 301 : 224);
+    final target = Offset(
+        approach,
+        tower && !tank
+            ? 301
+            : modern &&
+                    (defender.type == engine.PieceType.rook ||
+                        defender.type == engine.PieceType.knight)
+                ? 251
+                : 224);
     void shadow(double x, double factor) {
       if (factor <= 0) return;
       c.drawOval(
@@ -270,7 +304,7 @@ class Encounter extends CustomPainter {
             Paint()..color = sun.withValues(alpha: .38 * (1 - u)));
       }
     }
-    if (tower && hit > 0 && hit < .65) {
+    if (tower && !tank && hit > 0 && hit < .65) {
       c.drawOval(
           Rect.fromCenter(
               center: Offset(x, 313), width: 600 * hit, height: 132 * hit),
@@ -280,11 +314,31 @@ class Encounter extends CustomPainter {
             ..color = sun.withValues(alpha: .65 - hit));
     }
     final sprint = mount ? math.sin(phase(.36, .79) * 6 * math.pi) : 0.0;
+    // Hold the exact attack frame for the lifetime of its effect. Both
+    // actor and attachment use the same scale, tilt, stride and foot origin.
+    final firing = ranged && t >= (infantry ? .315 : .405) && t < .65;
+    final tilt = tank
+        ? 0.0
+        : infantry
+            ? -.045 * kick
+            : modern && mount
+                ? .035 * swing
+                : -.15 * brace + swing * .16;
+    final stride = step + sprint;
+    final actorScale = tank ? .82 : .9;
+    Offset anchor(double dx, double dy) {
+      final v = Offset(dx, dy);
+      return left +
+          (Offset.fromDirection(v.direction + tilt, v.distance) -
+                  Offset(0, stride.abs() * 6)) *
+              actorScale;
+    }
+
     c.save();
     c.translate(left.dx, left.dy);
-    c.scale(.9);
+    c.scale(actorScale);
     if (frames != null) {
-      _actor(c, attacker, step + sprint, swing, -.15 * brace + swing * .16);
+      _actor(c, attacker, stride, firing ? 1 : swing, tilt);
     } else {
       _Soldier(c, attacker).paint(
           step: step + sprint,
@@ -304,21 +358,46 @@ class Encounter extends CustomPainter {
           cheer: win);
     }
     c.restore();
-    if (ranged && spell > 0 && hit < .29) {
-      final origin = left + Offset(king ? 74 : 100, king ? -141 : -98);
-      if (frames?.army == ArmySet.fantasy && queen) {
-        final mouth = left + const Offset(60, -103);
-        for (int i = 0; i < 20; i++) {
-          final u = i / 20 * spell;
-          final flame = Offset.lerp(mouth, target, u)! +
-              Offset(0, 14 * u * math.sin(i * 2 + t * 61));
-          glow(c, flame, 9 + 28 * u, const Color(0xeeff5417));
-          glow(c, flame, 7 + 13 * u, sun);
+    if (infantry || tank) {
+      final origin = tank ? anchor(92, -81) : anchor(88, -96);
+      if (tank) {
+        _shot(c, origin, target, phase(tankFlash, contact), heavy: true);
+      } else {
+        for (int i = 0; i < volley.length; i++) {
+          final at = volley[i];
+          final aim = target + Offset(-8, (i % 3 - 1) * 10.0);
+          _shot(c, origin, aim, phase(at, at + .035), heavy: false);
+        }
+      }
+    } else if (ranged && spell > 0 && hit < .29) {
+      final opacity = 1 - hit / .29;
+      if (dragon) {
+        // Between the two open jaws in profile pose 9, not the forehead.
+        final mouth = anchor(106, -87);
+        final end = Offset.lerp(mouth, target, spell)!;
+        final axis = end - mouth;
+        final normal = Offset.fromDirection(axis.direction + math.pi / 2);
+        // Continuous bright core, with a taper that never covers the jaw.
+        c.drawLine(
+            mouth,
+            end,
+            Paint()
+              ..strokeWidth = 2.6 * opacity
+              ..color = sun.withValues(alpha: opacity));
+        for (int i = 20; i >= 0; i--) {
+          final u = i / 20;
+          final width = (2.5 + 22 * u * spell) * opacity;
+          final flame = mouth +
+              axis * u +
+              normal * (8 * u * spell * math.sin(u * 11 - t * 68));
+          glow(c, flame, width * 1.55, const Color(0xdfff4111));
+          glow(c, flame, width, const Color(0xffffa020));
+          c.drawCircle(flame, width * (.32 + .09 * math.sin(t * 82 + i)),
+              Paint()..color = const Color(0xfffff6b5));
         }
       } else if (drone) {
-        final lens = left + const Offset(57, -84);
+        final lens = anchor(54, -87);
         final scan = target + Offset(0, 92 * (spell - .5));
-        final opacity = 1 - hit / .29;
         final beam = Path()
           ..moveTo(lens.dx, lens.dy)
           ..lineTo(scan.dx - 40, scan.dy)
@@ -333,7 +412,11 @@ class Encounter extends CustomPainter {
               ..strokeWidth = 2
               ..color = frost.withValues(alpha: opacity));
       } else if (modern || (mage && frames?.army == ArmySet.fantasy)) {
-        final start = left + const Offset(25, -98);
+        final start = !modern
+            ? anchor(57, -116)
+            : queen
+                ? anchor(79, -89)
+                : anchor(56, -171);
         final point = Offset.lerp(start, target, spell)!;
         glow(c, point, 30, colour);
         c.drawLine(
@@ -343,10 +426,15 @@ class Encounter extends CustomPainter {
               ..strokeWidth = 3
               ..color = frost);
       } else {
-        _spell(c, origin, target, spell, colour, 1 - hit / .29);
+        final origin = frames == null
+            ? left + _Soldier.staffTip(swing, brace, king) * .9
+            : (king ? anchor(112, -110) : anchor(114, -112));
+        _spell(c, origin, target, spell, colour, opacity);
       }
     }
-    if (hit > 0 && hit < .64) _burst(c, target, hit / .64, colour);
+    if (hit > 0 && hit < .64) {
+      _burst(c, target, hit / .64, tank || dragon ? sun : colour);
+    }
     if (win > 0) {
       for (int i = 0; i < 3; i++) {
         _star(
@@ -358,6 +446,40 @@ class Encounter extends CustomPainter {
     }
     if (fade < 1) c.restore();
     c.restore();
+  }
+
+  void _shot(Canvas c, Offset start, Offset end, double u,
+      {required bool heavy}) {
+    if (u <= 0 || u >= 1) return;
+    final flash = (1 - 1.6 * u).clamp(0.0, 1.0);
+    final point = Offset.lerp(start, end, u)!;
+    final tail = Offset.lerp(start, end, math.max(0, u - .29))!;
+    final pen = Paint()..strokeCap = StrokeCap.round;
+    if (flash > 0) {
+      glow(c, start, (heavy ? 51 : 24) * flash, const Color(0xffff9221));
+      _star(c, start, (heavy ? 24 : 10) * flash, sun);
+    }
+    if (heavy) {
+      for (int i = 0; i < 6; i++) {
+        final p = start + Offset((12 + i * 4) * u, (i - 3) * 9 * u - 9 * u);
+        c.drawCircle(
+            p, 4 + u * 13, pen..color = frost.withValues(alpha: .16 * (1 - u)));
+      }
+    }
+    c.drawLine(
+        tail,
+        point,
+        pen
+          ..color = sun
+          ..strokeWidth = heavy ? 7 : 3);
+    c.drawLine(
+        tail,
+        point,
+        pen
+          ..color = frost
+          ..strokeWidth = heavy ? 3 : 1.4);
+    glow(c, point, heavy ? 21 : 9, sun);
+    if (!heavy && u > .7) _star(c, end, 8 * (u - .7) / .3, sun);
   }
 
   void _actor(
@@ -387,6 +509,13 @@ class Encounter extends CustomPainter {
       return;
     }
     final (dx, dy, rotation, sx, sy) = switch (role) {
+      engine.PieceType.rook when frames?.army == ArmySet.modern => (
+          76 * launch,
+          -66 * arc,
+          1.15 * launch,
+          1.0,
+          1.0
+        ),
       engine.PieceType.rook => (
           30 * launch,
           0.0,

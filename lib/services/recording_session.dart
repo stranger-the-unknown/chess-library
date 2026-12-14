@@ -85,6 +85,7 @@ class RecordingSession {
     required Future<void> Function() watch,
     required VoidCallback stopWatch,
     Duration Function()? finalAnimation,
+    VoidCallback? onFinalPosition,
     required ValueChanged<bool> setLocked,
   }) async {
     if (active) return;
@@ -165,7 +166,10 @@ class RecordingSession {
           await step(WidgetsBinding.instance.endOfFrame);
           if (!outside.isCompleted) await step(wait(animation));
         }
-        if (!outside.isCompleted) await step(wait(tail));
+        if (!outside.isCompleted) {
+          onFinalPosition?.call();
+          await step(wait(tail));
+        }
       }
 
       final saved = stoppedOutside ? savedOutside : await recorder.stop();

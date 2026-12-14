@@ -12,6 +12,7 @@ class MoveList extends StatefulWidget {
   final int currentIndex;
   final ValueChanged<int> onMoveTap;
   final bool vertical;
+  final bool recording;
 
   /// Listedeki ilk hamle siyaha mı ait?
   ///
@@ -32,6 +33,7 @@ class MoveList extends StatefulWidget {
     required this.currentIndex,
     required this.onMoveTap,
     this.vertical = false,
+    this.recording = false,
     this.blackFirst = false,
     this.revealedCount,
   });
@@ -75,6 +77,7 @@ class _MoveListState extends State<MoveList> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.recording) return _recordedMoves(context);
     if (widget.moves.isEmpty) {
       return Center(
         child: Text(
@@ -89,6 +92,41 @@ class _MoveListState extends State<MoveList> {
     return widget.vertical
         ? _buildVertical(context)
         : _buildHorizontal(context);
+  }
+
+  // Only played moves, with the newest one always fully in frame. Keep
+  // complete move pairs when possible, even for a black-to-move FEN.
+  Widget _recordedMoves(BuildContext context) {
+    final end = widget.currentIndex;
+    if (end < 0) {
+      return Center(
+        child: Icon(Icons.play_arrow_rounded,
+            color: Theme.of(context).colorScheme.primary, size: 22),
+      );
+    }
+    final first = (((end + _offset) ~/ 2 - 1) * 2 - _offset).clamp(0, end);
+    return Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (int i = first; i <= end; i++) ...[
+            if (i == first || (i + _offset).isEven)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  '${(i + _offset) ~/ 2 + 1}${(i + _offset).isOdd ? '...' : '.'}',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            _chip(context, i),
+          ],
+        ]),
+      ),
+    );
   }
 
   Widget _buildHorizontal(BuildContext context) {
@@ -219,7 +257,7 @@ class _MoveListState extends State<MoveList> {
           borderRadius: BorderRadius.circular(8),
           onTap: hidden ? null : () => widget.onMoveTap(index),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
+            duration: widget.recording ? Duration.zero : const Duration(milliseconds: 140),
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
             decoration: BoxDecoration(
               color: isCurrent ? scheme.primary : Colors.transparent,

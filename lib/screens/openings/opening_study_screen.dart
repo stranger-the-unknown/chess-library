@@ -18,6 +18,7 @@ import '../../models/move_entry.dart';
 import '../../widgets/chess_board_widget.dart';
 import '../../widgets/fullscreen_board.dart';
 import '../../widgets/move_list.dart';
+import '../../widgets/recording_frame.dart';
 import '../../widgets/watch_speed_button.dart';
 import '../../services/recording_session.dart';
 import '../../services/screen_recording.dart';
@@ -913,7 +914,14 @@ class _StudyViewState extends State<_StudyView> {
       body: SafeArea(
         // Üst çubuk yokken (kayıt) üstteki boşluğu SafeArea veriyor.
         top: _recordingLocked,
-        child: Layout.isTwoColumn(context)
+        child: _recordingLocked && MediaQuery.orientationOf(context) == Orientation.portrait
+            ? RecordingFrame(
+                header: _header(scheme),
+                board: _boardArea(practiceSide, arrows, double.infinity),
+                moves: _entries,
+                cursor: _cursor,
+              )
+            : Layout.isTwoColumn(context)
             ? _wideBody(scheme, opening, practiceSide, arrows)
             : ContentWidth(
                 child: _narrowBody(scheme, opening, practiceSide, arrows),

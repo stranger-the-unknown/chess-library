@@ -14,6 +14,7 @@ import '../widgets/app_dialogs.dart';
 import '../widgets/piece_widget.dart';
 import '../widgets/cursors.dart';
 import '../widgets/board_background.dart';
+import '../widgets/static_board.dart';
 
 /// Pozisyon düzenleyici.
 ///
@@ -330,6 +331,17 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
           aspectRatio: 1,
           child: LayoutBuilder(
             builder: (context, constraints) {
+              if (SettingsService.instance.cinematic) {
+                final position = engine.ChessGame()..board.setAll(0, _board);
+                return RepaintBoundary(
+                  key: _boardKey,
+                  child: StaticBoard3D(
+                    game: position,
+                    flipped: _flipped,
+                    onSquare: _onSquareTap,
+                  ),
+                );
+              }
               final square = constraints.biggest.shortestSide / 8;
               return RepaintBoundary(
                 key: _boardKey,

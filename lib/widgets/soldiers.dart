@@ -126,6 +126,15 @@ class _Soldier {
         art.shine);
   }
 
+  // The miniature staff pivots twice, at the feet and again at the hand.
+  static Offset staffTip(double action, double guard, bool king) {
+    final lean = -.15 * guard + (king ? .29 : .19) * action;
+    final hand = Offset(48 + 23 * action, -72 - 29 * action - 16 * guard);
+    return Offset(0, 11.6 * guard) +
+        Offset.fromDirection(hand.direction + lean, hand.distance) +
+        Offset.fromDirection(lean + .12 + .8 * action - math.pi / 2, 67);
+  }
+
   void paint(
       {double step = 0,
       double passing = 0,

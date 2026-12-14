@@ -31,6 +31,7 @@ import '../widgets/captured_pieces.dart';
 import '../widgets/chess_board_widget.dart';
 import '../widgets/fullscreen_board.dart';
 import '../widgets/move_list.dart';
+import '../widgets/recording_frame.dart';
 import '../widgets/watch_speed_button.dart';
 import 'board_editor_screen.dart';
 import '../widgets/cursors.dart';
@@ -691,6 +692,7 @@ class _GameScreenState extends State<GameScreen> {
 
   /// Kayıt sürüyor: ekran dokunuşlara ve geri tuşuna kapalı.
   bool _recordingLocked = false;
+  bool _recordingFinished = false;
 
   /// İzleme bitince (ya da durunca) tamamlanır; kayıt bunu bekliyor.
   Completer<void>? _watchDone;
@@ -729,10 +731,16 @@ class _GameScreenState extends State<GameScreen> {
         finalAnimation: () => _hidden || _history.isEmpty
             ? Duration.zero
             : SettingsService.instance.recordingFinish(_history.last.san),
+        onFinalPosition: () {
+          if (mounted) setState(() => _recordingFinished = true);
+        },
         stopWatch: _stopAutoPlay,
         setLocked: (locked) {
           if (!mounted) return;
-          setState(() => _recordingLocked = locked);
+          setState(() {
+            _recordingLocked = locked;
+            _recordingFinished = false;
+          });
           if (!locked && _analysisBeforeRecording) {
             _analysisBeforeRecording = false;
             _setAnalysis(true);
@@ -1732,7 +1740,20 @@ class _GameScreenState extends State<GameScreen> {
       body: SafeArea(
         // Üst çubuk yokken (kayıt) üstteki boşluğu SafeArea veriyor.
         top: _recordingLocked,
-        child: twoColumn
+        child: _recordingLocked && MediaQuery.orientationOf(context) == Orientation.portrait
+            ? RecordingFrame(
+                header: _playerRow(scheme, top: true),
+                board: _boardArea(
+                  arrows: arrows, atLive: atLive, finished: finished,
+                  cap: double.infinity,
+                ),
+                lowerPlayer: _playerRow(scheme, top: false),
+                moves: _history,
+                cursor: _cursor,
+                blackFirst: _blackFirst,
+                result: _resultText == null ? null : _resultSlot(scheme, compact: true),
+              )
+            : twoColumn
             ? _wideBody(
                 scheme,
                 arrows: arrows,
@@ -2551,20 +2572,20 @@ class _GameScreenState extends State<GameScreen> {
   /// baştan belli olmasın.
   bool get _resultHidden =>
       SettingsService.instance.resultAtEnd &&
-      _replayMode &&
-      _cursor < _history.length - 1;
+      (_recordingLocked ? !_recordingFinished :
+          _replayMode && _cursor < _history.length - 1);
 
   /// Sonuç kartı; gizliyken de yeri ayrılı, son hamlede kart çıkınca tahta
   /// kaymasın (videoda tam sonuç anında sıçrardı).
-  Widget _resultSlot(ColorScheme scheme) => Visibility(
+  Widget _resultSlot(ColorScheme scheme, {bool compact = false}) => Visibility(
         visible: !_resultHidden,
         maintainSize: true,
         maintainAnimation: true,
         maintainState: true,
-        child: _resultBanner(scheme),
+        child: _resultBanner(scheme, compact: compact),
       );
 
-  Widget _resultBanner(ColorScheme scheme) {
+  Widget _resultBanner(ColorScheme scheme, {bool compact = false}) {
     // Sonuç yokken yalnızca yer tutuyor ([_noticeSlot], görünmez).
     final result = _resultText ?? '*';
     final label = switch (result) {
@@ -2578,6 +2599,27 @@ class _GameScreenState extends State<GameScreen> {
       '0-1' => scheme.error,
       _ => scheme.drawColor,
     };
+
+    if (compact) {
+      return Container(
+        width: 328,
+        margin: const EdgeInsets.only(top: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          color: color.withValues(alpha: .18),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text('$label  ($result)',
+            style: TextStyle(
+              color: Color.lerp(color, scheme.onSurface, .42),
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            )),
+        ),
+      );
+    }
 
     return Container(
       width: double.infinity,

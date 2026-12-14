@@ -271,7 +271,7 @@ void main() {
                 id: 'sc', eco: 'B01', family: 'İskandinav', variation: '',
                 uciMoves: moves, sanMoves: const ['e4','d5','exd5','Qxd5'],
                 custom: true))
-            : const GameScreen(uciMoves: moves, title: 'Kayıt'));
+            : const GameScreen(uciMoves: moves, title: 'Kayıt', initialResult: '1-0'));
         sounds.clear();
         await _openMenuItem(tester, t('record.menu'));
         await tester.pump(RecordingSession.settle);
@@ -312,9 +312,11 @@ void main() {
         expect(_cursor(tester), 3);
         await tester.pump(const Duration(milliseconds: 1000));
         expect(duel, findsOneWidget);
+        if (!opening) expect(_resultVisible(tester), isFalse);
         await tester.pump(const Duration(milliseconds: 950));
         await tester.pump();
         expect(duel, findsNothing);
+        if (!opening) expect(_resultVisible(tester), isTrue);
         expect(sounds, [
           '3d-leaves', '3d-leaves', '3d-scout', '3d-clash',
           '3d-dragon', '3d-clash',
@@ -330,13 +332,51 @@ void main() {
       }, skip: _noRecordMenu);
     }
 
+    for (final size in const [Size(320, 568), Size(360, 800), Size(412, 1000)]) {
+      testWidgets('Dikey kayıtta 9:16 kırpma, hamle ve sonuç sabit $size',
+          (tester) async {
+        await _pump(tester, _game, size: size);
+        await _openMenuItem(tester, t('record.menu'));
+        await tester.pump(RecordingSession.settle);
+        final board = tester.getRect(find.byType(ChessBoardWidget));
+        final strip = tester.getRect(find.byType(MoveList));
+        final crop = Rect.fromCenter(
+          center: size.center(Offset.zero),
+          width: size.width,
+          height: size.width * 16 / 9,
+        );
+        expect(board.top, greaterThan(crop.top + crop.height * .10));
+        expect(strip.bottom, lessThan(crop.top + crop.height * .77));
+        expect(strip.top - board.bottom, lessThan(size.width * .12));
+        expect(_resultVisible(tester), isFalse);
+        await tester.pump(RecordingSession.lead);
+        expect(find.text('e4'), findsOneWidget);
+        expect(find.text('e5'), findsNothing);
+        for (int i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 500));
+        }
+        expect(_resultVisible(tester), isTrue);
+        final result = tester.getRect(find.textContaining(t('game.whiteWon')));
+        expect(result.top, greaterThan(strip.bottom));
+        expect(result.bottom, lessThan(crop.top + crop.height * .81));
+        expect(tester.getRect(find.byType(ChessBoardWidget)), board);
+        expect(tester.getRect(find.byType(MoveList)), strip);
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        expect(tester.widget<MoveList>(find.byType(MoveList)).recording, isFalse);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 5));
+      }, skip: _noRecordMenu);
+    }
+
     testWidgets('kayıt sırasında dokunmak izlemeyi bozmuyor', (tester) async {
       await _pump(tester, _game);
       await _openMenuItem(tester, t('record.menu'));
       await tester.pump(const Duration(milliseconds: 1100));
       expect(_cursor(tester), 0);
       await tester.tap(find.byType(ChessBoardWidget), warnIfMissed: false);
-      await tester.tap(find.byTooltip(t('common.pause')), warnIfMissed: false);
+      expect(find.byTooltip(t('common.pause')), findsNothing);
+      await tester.tap(find.byType(MoveList), warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 500));
       expect(_cursor(tester), 1, reason: 'izleme sürüyor');
       for (var i = 0; i < 12; i++) {
@@ -403,9 +443,8 @@ void main() {
           reason: 'açılışta da üst çubuk kayıtta yok');
       expect(find.text('İtalyan · Giuoco Piano'), findsOneWidget,
           reason: 'varyantın adı tahtanın üstündeki satıra geçti');
-      final segmented = tester.widget<SegmentedButton<StudyMode>>(
-          find.byType(SegmentedButton<StudyMode>));
-      expect(segmented.selected, {StudyMode.watch});
+      expect(find.byType(SegmentedButton<StudyMode>), findsNothing);
+      expect(tester.widget<MoveList>(find.byType(MoveList)).recording, isTrue);
       for (var i = 0; i < 14; i++) {
         await tester.pump(const Duration(milliseconds: 500));
       }

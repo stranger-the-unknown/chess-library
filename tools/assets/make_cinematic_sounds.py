@@ -16,7 +16,7 @@ SOFT = PAWNS + ('cloak', 'elf')
 WALKS = SOFT + ('march', 'tread', 'hover', 'robe')
 STEPS = WALKS + ('wings', 'glide', 'roll', 'drive', 'gallop')
 APPROACH = ('armor', 'guard', 'scout', 'infantry', 'rider', 'spell', 'elephant',
-            'dragon', 'tracks', 'rotor', 'drone', 'bow', 'charge')
+            'dragon', 'tracks', 'rotor', 'drone', 'bow', 'charge', 'volley', 'cannon')
 CONTACT = ('take', 'clash', 'impact', 'check')
 
 
@@ -59,6 +59,17 @@ class Cue:
     def walk(self, name):
         # Round heel-to-toe contacts. No metallic ringing or sharp clicks.
         s = self.sound
+        if name == 'boots':
+            # Two close ranks, heel and sole slightly offset. Keep the
+            # subdued level of the other pawns, even for a two-square move.
+            for beat in (.008, .207):
+                for j in range(6):
+                    at = beat + j * .006 + self.rng.uniform(0, .004)
+                    s(at, .115, 138 + 10*j, .34, band=63, decay=25)
+                    s(at+.025, .094, 320 + 19*j, .22, band=145, decay=27)
+                    s(at+.043, .085, 850, .060, band=370)
+                s(beat+.008, .105, 112, .13, end=75, decay=28)
+            return
         if name == 'hover':
             s(.01, .36, 324, .33, band=114, pulse=36)
             s(.03, .32, 510, .09, band=155)
@@ -76,7 +87,6 @@ class Cue:
             'steel': (.198, 248, 473, 147),
             'sand': (.208, 209, 375, 152),
             'leaves': (.187, 261, 558, 181),
-            'boots': (.218, 184, 329, 114),
             'march': (.185, 206, 405, 149),
             'tread': (.213, 166, 308, 106),
             'elf': (.178, 276, 441, 139),
@@ -138,6 +148,26 @@ class Cue:
             self.contact(name)
         elif name in WALKS:
             self.walk(name)
+        elif name == 'volley':
+            self.walk('boots')
+            # Short, distinct transients tied to Encounter.volley. Leave
+            # the final impact/check to the board at 1.056 s.
+            for i, phase in enumerate((.335, .380, .425, .470, .515)):
+                at = 1.920 * phase
+                gain = (1, .81, .94, .84, 1)[i]
+                s(at, .070, 1430, .56*gain, band=1260, decay=65)
+                s(at, .082, 370, .88*gain, band=265, decay=37)
+                s(at+.004, .074, 188, .32*gain, end=88, decay=35)
+                s(at+.023, .052, 2590, .12*gain, band=670, decay=39)
+        elif name == 'cannon':
+            s(0, .79, 151, .40, band=86, pulse=23)
+            for i in range(8):
+                self.knock(.025 + i*.091, 201 + i%3*21, .083)
+            at = 1.920 * .442
+            s(at, .11, 960, .85, band=830, decay=38)
+            s(at, .195, 213, 1.22, band=142, decay=15)
+            s(at+.006, .185, 106, .64, end=45, decay=14)
+            s(at+.042, .144, 353, .46, band=240, decay=17)
         elif name in ('armor', 'guard', 'scout', 'infantry'):
             self.steps(dict(armor='steel', guard='sand', scout='leaves',
                             infantry='boots')[name])
@@ -209,7 +239,7 @@ class Cue:
 
 if __name__ == '__main__':
     for name in STEPS + APPROACH + CONTACT:
-        cue = Cue(name, .99 if name in APPROACH else .46 if name == 'check' else
+        cue = Cue(name, 1.046 if name in ('volley', 'cannon') else .99 if name in APPROACH else .46 if name == 'check' else
                   .32 if name in CONTACT else .40 if name in WALKS else .41)
         cue.compose(name)
         cue.write(name)

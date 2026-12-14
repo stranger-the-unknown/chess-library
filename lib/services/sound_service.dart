@@ -68,6 +68,8 @@ class SoundService {
   static const _roll = '3d-roll';
   static const _guard = '3d-guard';
   static const _scout = '3d-scout';
+  static const _volley = '3d-volley';
+  static const _cannon = '3d-cannon';
   static const _infantry = '3d-infantry';
   static const _bow = '3d-bow';
   static const _charge = '3d-charge';
@@ -113,6 +115,8 @@ class SoundService {
     _guard,
     _scout,
     _infantry,
+    _volley,
+    _cannon,
     _bow,
     _charge,
     _captureCheck,
@@ -331,8 +335,10 @@ class SoundService {
       return switch (piece) {
         'B' => _drone,
         'Q' => _rotor,
-        'R' || 'N' => _tracks,
-        _ => _infantry,
+        'R' => _cannon,
+        'N' => _tracks,
+        'K' => _infantry,
+        _ => _volley,
       };
     }
     return switch (piece) {

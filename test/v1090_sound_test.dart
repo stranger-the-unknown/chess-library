@@ -39,6 +39,8 @@ const _names = [
   '3d-guard',
   '3d-scout',
   '3d-infantry',
+  '3d-volley',
+  '3d-cannon',
   '3d-bow',
   '3d-charge',
   '3d-check',
@@ -191,7 +193,7 @@ void main() {
       '3d-elephant',
       '3d-drive',
       '3d-drone',
-      '3d-tracks',
+      '3d-cannon',
       '3d-rotor',
       '3d-take',
       '3d-take',
@@ -214,7 +216,7 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(played(), [
       '3d-steel', '3d-armor', '3d-sand', '3d-guard',
-      '3d-leaves', '3d-scout', '3d-boots', '3d-infantry',
+      '3d-leaves', '3d-scout', '3d-boots', '3d-volley',
     ]);
   });
 
@@ -337,7 +339,7 @@ void main() {
               ?.uci,
           'e4d5');
       await tester.pump(const Duration(milliseconds: 1000));
-      expect(played().last, army == ArmySet.modern ? '3d-infantry' : '3d-scout');
+      expect(played().last, army == ArmySet.modern ? '3d-volley' : '3d-scout');
       await tester.pump(const Duration(milliseconds: 80));
       await tester.pumpAndSettle();
       expect(played().skip(3),

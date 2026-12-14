@@ -567,6 +567,20 @@ def modern(k, step, hit):
         ball(glass,0,-9,h+1,11,7,3)
         for s in (-1,1):
             ball(accent,s*11,0,h,3,6,7)
+    if hit and not chief:
+        # Profile-only attack pose. The two hands and prop share the same
+        # silhouette, even on a small phone. See Encounter's pose anchors.
+        for side, hand in [(-1, (0,-38,63)), (1, (5,-20,62))]:
+            elbow = (side*16, -12, 53)
+            rod(cloth, (side*15,0,67), elbow, 6, 5)
+            rod(accent, elbow, hand, 5, 4)
+            ball(black, *hand, 4.5)
+        block(black, 3,-23,68, 4,18,4)
+        block(iron, 3,-34,69, 4.2,8,2.5)
+        block(black, 3,-21,73, 2,6,2)
+        rod(black,(3,-41,68),(3,-58,68),2.3)
+        rod(iron,(3,-54,68),(3,-58,68),3.2)
+        return
     for s in (-1,1):
         p=(s*21,-7-s*step*10-14*hit,z-20+hit*19)
         rod(cloth,(s*15,0,z-3),p,6,4)
