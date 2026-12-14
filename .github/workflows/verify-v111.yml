@@ -48,8 +48,8 @@ jobs:
       - name: Isolate preview and reuse verified engine data
         run: |
           set -euo pipefail
-          sed -i 's/applicationId = "io.github.strangertheunknown.chesslibrary"/applicationId = "io.github.strangertheunknown.chesslibrary.previewelevenone"/' android/app/build.gradle.kts
-          sed -i 's/android:label="Chess Library"/android:label="Chess 11.1 Test"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/applicationId = "io.github.strangertheunknown.chesslibrary"/applicationId = "io.github.strangertheunknown.chesslibrary.previewelevenoneb"/' android/app/build.gradle.kts
+          sed -i 's/android:label="Chess Library"/android:label="Chess 11.1 Video"/' android/app/src/main/AndroidManifest.xml
           curl -fsSL --retry 3 -o old.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/v11.0.0/Chess.Library.11.0.0.Android.apk"
           echo 'bcdf6f471e288b8f21f71de49227e1420bf3afa443905a734f1ecab154b0e113  old.apk' | sha256sum -c
           unzip -p old.apk 'assets/flutter_assets/assets/maia/maia3-5m.bin' > assets/maia/maia3-5m.bin
@@ -60,18 +60,18 @@ jobs:
       - name: Verify separate app, audio and figures
         run: |
           set -euo pipefail
-          cp build/app/outputs/flutter-apk/app-profile.apk Chess.11.1.Test.apk
+          cp build/app/outputs/flutter-apk/app-profile.apk Chess.11.1.Video.apk
           tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          "$tools/apksigner" verify Chess.11.1.Test.apk
-          "$tools/aapt" dump badging Chess.11.1.Test.apk > apk.txt
-          grep "package: name='io.github.strangertheunknown.chesslibrary.previewelevenone'" apk.txt
+          "$tools/apksigner" verify Chess.11.1.Video.apk
+          "$tools/aapt" dump badging Chess.11.1.Video.apk > apk.txt
+          grep "package: name='io.github.strangertheunknown.chesslibrary.previewelevenoneb'" apk.txt
           grep "versionCode='58' versionName='11.1.0'" apk.txt
           python3 - <<'PY'
           from pathlib import Path
           from zipfile import ZipFile, ZIP_STORED
-          with ZipFile("Chess.11.1.Test.apk") as apk:
+          with ZipFile("Chess.11.1.Video.apk") as apk:
               files = list(Path("assets/sounds/wav").glob("3d-*.wav"))
-              assert len(files) == 34
+              assert len(files) == 35
               for f in files + list(Path("assets/armies").glob("*.webp")):
                   name = "assets/flutter_assets/" + str(f)
                   if f.suffix == '.wav':
@@ -80,8 +80,8 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: Chess.11.1.Test.arm64
-          path: Chess.11.1.Test.apk
+          name: Chess.11.1.Video.arm64
+          path: Chess.11.1.Video.apk
           retention-days: 14
           compression-level: 0
           if-no-files-found: error

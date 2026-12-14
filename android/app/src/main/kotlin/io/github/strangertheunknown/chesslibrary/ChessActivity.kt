@@ -92,7 +92,8 @@ class ChessActivity : FlutterActivity() {
                 "prepare" -> prepare(result)
                 "begin" -> {
                     val name = call.argument<String>("name") ?: "Chess Library"
-                    result.success(Capture.begin(this, name, gameSounds))
+                    val vertical = call.argument<Boolean>("vertical") == true
+                    result.success(Capture.begin(this, name, gameSounds, vertical))
                 }
                 "stop" -> Capture.finish { saved, incomplete ->
                     result.success(stopResult(saved, incomplete))

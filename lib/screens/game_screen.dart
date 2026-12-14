@@ -692,6 +692,7 @@ class _GameScreenState extends State<GameScreen> {
 
   /// Kayıt sürüyor: ekran dokunuşlara ve geri tuşuna kapalı.
   bool _recordingLocked = false;
+  bool _verticalRecording = false;
   bool _recordingFinished = false;
 
   /// İzleme bitince (ya da durunca) tamamlanır; kayıt bunu bekliyor.
@@ -715,7 +716,8 @@ class _GameScreenState extends State<GameScreen> {
 
   /// "Ekran kaydı al": kaydı uygulama başlatıp bitiriyor
   /// ([RecordingSession]).
-  Future<void> _recordScreen() => RecordingSession.run(
+  Future<void> _recordScreen({bool vertical = false}) => RecordingSession.run(
+        vertical: vertical,
         context: context,
         title: widget.title ?? t('game.board'),
         rewind: () {
@@ -739,6 +741,7 @@ class _GameScreenState extends State<GameScreen> {
           if (!mounted) return;
           setState(() {
             _recordingLocked = locked;
+            _verticalRecording = locked && vertical;
             _recordingFinished = false;
           });
           if (!locked && _analysisBeforeRecording) {
@@ -1605,6 +1608,9 @@ class _GameScreenState extends State<GameScreen> {
                 case 'restart':
                   _restart();
                   break;
+                case 'vertical':
+                  _recordScreen(vertical: true);
+                  break;
                 case 'record':
                   _recordScreen();
                   break;
@@ -1627,6 +1633,8 @@ class _GameScreenState extends State<GameScreen> {
             itemBuilder: (context) => [
               // Kayıtlı oyunda en çok kullanılan iş en üstte (eskiden
               // dokuz maddenin sonuncusuydu).
+              if (_canRecord && _replayMode)
+                RecordingFrame.menuItem(),
               if (_canRecord && _replayMode)
                 PopupMenuItem(
                   value: 'record',
@@ -1726,6 +1734,8 @@ class _GameScreenState extends State<GameScreen> {
                 ),
               // Oyunu baştan sona izletip kaydı kendisi alıyor.
               if (_canRecord && !_replayMode)
+                RecordingFrame.menuItem(),
+              if (_canRecord && !_replayMode)
                 PopupMenuItem(
                   value: 'record',
                   child: ListTile(
@@ -1739,8 +1749,12 @@ class _GameScreenState extends State<GameScreen> {
       ),
       body: SafeArea(
         // Üst çubuk yokken (kayıt) üstteki boşluğu SafeArea veriyor.
-        top: _recordingLocked,
-        child: _recordingLocked && MediaQuery.orientationOf(context) == Orientation.portrait
+        top: _recordingLocked && !_verticalRecording,
+        bottom: !_verticalRecording,
+        left: !_verticalRecording,
+        right: !_verticalRecording,
+        child: _verticalRecording || (_recordingLocked &&
+                MediaQuery.orientationOf(context) == Orientation.portrait)
             ? RecordingFrame(
                 header: _playerRow(scheme, top: true),
                 board: _boardArea(

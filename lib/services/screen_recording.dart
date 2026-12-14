@@ -119,12 +119,12 @@ class ScreenRecording {
   }
 
   /// Kaydı başlatır; hata metni ya da null.
-  Future<String?> begin(String name) async {
+  Future<String?> begin(String name, {bool vertical = false}) async {
     if (!kIsWeb && Platform.isLinux) {
-      return linux.begin(name, onExit: (saved) => onStoppedOutside?.call(saved));
+      return linux.begin(name, vertical: vertical, onExit: (saved) => onStoppedOutside?.call(saved));
     }
     try {
-      return await channel.invokeMethod<String>('begin', {'name': name});
+      return await channel.invokeMethod<String>('begin', {'name': name, 'vertical': vertical});
     } catch (error) {
       return '$error';
     }
@@ -248,13 +248,31 @@ class LinuxScreenRecorder {
     return folder;
   }
 
+  // Center on the Flutter view: a client-side GTK title bar is part
+  // of the X11 window, but outside the Flutter recording stage.
+  static List<String> portraitCrop(Map<String, int> target) {
+    final w = target['viewWidth'] ?? target['width']!;
+    final h = target['viewHeight'] ?? target['height']!;
+    final width = (h * 9 / 16).round().clamp(1, w);
+    final height = (w * 16 / 9).round().clamp(1, h);
+    final left = (target['viewLeft'] ?? 0) + (w - width) ~/ 2;
+    final top = (target['viewTop'] ?? 0) + (h - height) ~/ 2;
+    return [
+      '!', 'videocrop', 'left=$left', 'top=$top',
+      'right=${target['width']! - left - width}',
+      'bottom=${target['height']! - top - height}',
+    ];
+  }
+
   /// Kaydı başlatır; hata metni ya da null. [onExit]: süreç kendiliğinden
   /// kapanırsa (ör. pencere boyutu değişti) kaydedilen yol.
-  Future<String?> begin(String name, {void Function(String?)? onExit}) async {
+  Future<String?> begin(String name,
+      {bool vertical = false, void Function(String?)? onExit}) async {
     final target = _target;
     final sink = _sink;
     final aac = _aac;
     if (target == null || sink == null || aac == null) return 'hazır değil';
+    if (vertical && !await _has('videocrop')) return 'GStreamer: videocrop';
     final folder = await _folder();
     final path = '${folder.path}/$name.mp4';
     _path = path;
@@ -270,8 +288,14 @@ class LinuxScreenRecorder {
       'ximagesrc', 'xid=${target['xid']}', 'use-damage=false',
       'show-pointer=false',
       '!', 'video/x-raw,framerate=30/1',
-      '!', 'videoconvert', '!', 'videoscale',
-      '!', 'video/x-raw,format=I420,width=$width,height=$height',
+      if (vertical) ...[
+        ...portraitCrop(target),
+        '!', 'videoconvert', '!', 'videoscale', 'add-borders=false',
+        '!', 'video/x-raw,format=I420,width=1080,height=1920,pixel-aspect-ratio=1/1',
+      ] else ...[
+        '!', 'videoconvert', '!', 'videoscale',
+        '!', 'video/x-raw,format=I420,width=$width,height=$height',
+      ],
       '!', 'x264enc', 'speed-preset=veryfast', 'tune=zerolatency',
       'bitrate=6000', 'key-int-max=60',
       '!', 'h264parse', '!', 'queue', '!', 'mp4mux', 'name=mux',

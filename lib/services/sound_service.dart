@@ -41,6 +41,7 @@ class SoundService {
   // Windows loads the matching MP3. Keep the same keys on all platforms.
   static const _march = '3d-march';
   static const _boots = '3d-boots';
+  static const _tank = '3d-tank';
   static const _drive = '3d-drive';
   static const _gallop = '3d-gallop';
   static const _take = '3d-take';
@@ -89,6 +90,7 @@ class SoundService {
     _march,
     _boots,
     _drive,
+    _tank,
     _gallop,
     _take,
     _armor,
@@ -318,7 +320,8 @@ class SoundService {
       }
       if (modern) {
         return switch (piece) {
-          'Q' || 'R' || 'N' => _drive,
+          'R' => _tank,
+          'Q' || 'N' => _drive,
           'K' => _march,
           _ => _boots,
         };
