@@ -20,6 +20,7 @@ import 'package:chess_pgn_reader/screens/openings/opening_study_screen.dart';
 import 'package:chess_pgn_reader/screens/playlist_detail_screen.dart';
 import 'package:chess_pgn_reader/screens/puzzles/puzzle_list_screen.dart';
 import 'package:chess_pgn_reader/screens/puzzles/puzzle_solve_screen.dart';
+import 'package:chess_pgn_reader/services/screen_recording.dart';
 import 'package:chess_pgn_reader/services/engine/search_result.dart';
 import 'package:chess_pgn_reader/services/app_store.dart';
 import 'package:chess_pgn_reader/services/opening_service.dart';
@@ -394,7 +395,7 @@ void main() {
       });
     }
 
-    testWidgets('kayıtlı oyunun menüsü: kayıt en üstte, yeniden başlat yok',
+    testWidgets('kayıtlı oyunun menüsünde iki kayıt seçeneği en üstte, yeniden başlat yok',
         (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -421,7 +422,13 @@ void main() {
       expect(items, isNot(contains('restart')));
       expect(items, contains('play'),
           reason: '"Bu konumdan motora karşı oyna"');
-      if (items.contains('record')) expect(items.first, 'record');
+      if (ScreenRecording.platformSupported) {
+        expect(items.take(2), ['vertical', 'record']);
+        expect(find.text('Reels / Shorts'), findsOneWidget);
+      } else {
+        expect(items, isNot(contains('vertical')));
+        expect(items, isNot(contains('record')));
+      }
       debugDefaultTargetPlatformOverride = null;
     });
 
