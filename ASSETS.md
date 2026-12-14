@@ -116,7 +116,7 @@ Dosya depoda değildir (`.gitignore`); üretimi
 [`assets/maia/README.md`](assets/maia/README.md) içinde anlatılır.
 Uygulamayla aynı lisans (AGPL-3.0) altında dağıtılır.
 
-## Sesler — `assets/sounds/` (44 efekt)
+## Sesler — `assets/sounds/` (45 efekt)
 
 İlk 10 efekt `tools/assets/make_sounds.py` ile sentezlenir. Aynı
 dalgalar `assets/sounds/wav/` altında 16 bit WAV olarak da yazılır
@@ -128,7 +128,7 @@ binmesiyle modellenir; en tepede bant geçirgen süzülmüş kısa bir gürült�
 patlaması vuruş transiyentini verir. Çan benzeri sesler (terfi, bildirim,
 oyun başı/sonu) birkaç kısmi harmonikli tonlardan kurulur.
 
-Sinematik tahta için 34 ek efekt `tools/assets/make_cinematic_sounds.py`
+Sinematik tahta için 35 ek efekt `tools/assets/make_cinematic_sounds.py`
 ile üretilir. İlk ses takımını oluşturduktan sonra proje kökünde
 `python3 tools/assets/make_cinematic_sounds.py` çalıştırın. NumPy ve
 FFmpeg gerekir. 3B efektlerde de Android

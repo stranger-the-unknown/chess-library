@@ -81,6 +81,7 @@ class RecordingSession {
   static Future<void> run({
     required BuildContext context,
     required String title,
+    bool vertical = false,
     required VoidCallback rewind,
     required Future<void> Function() watch,
     required VoidCallback stopWatch,
@@ -134,7 +135,8 @@ class RecordingSession {
       heartbeat = OverlayEntry(builder: (_) => const _Heartbeat());
       Overlay.of(context, rootOverlay: true).insert(heartbeat);
 
-      final error = await recorder.begin(_fileName(title));
+      final error = await recorder.begin(
+          _fileName(vertical ? '9x16 $title' : title), vertical: vertical);
       if (error != null) {
         if (context.mounted) {
           AppDialogs.snack(context, t('record.failed', {'error': error}));

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2] / 'assets' / 'sounds'
 PAWNS = ('boots', 'steel', 'sand', 'leaves')
 SOFT = PAWNS + ('cloak', 'elf')
 WALKS = SOFT + ('march', 'tread', 'hover', 'robe')
-STEPS = WALKS + ('wings', 'glide', 'roll', 'drive', 'gallop')
+STEPS = WALKS + ('wings', 'glide', 'roll', 'drive', 'tank', 'gallop')
 APPROACH = ('armor', 'guard', 'scout', 'infantry', 'rider', 'spell', 'elephant',
             'dragon', 'tracks', 'rotor', 'drone', 'bow', 'charge', 'volley', 'cannon')
 CONTACT = ('take', 'clash', 'impact', 'check')
@@ -57,18 +57,22 @@ class Cue:
         self.sound(at, .07, 1450, level*.8, band=850, decay=63)
 
     def walk(self, name):
-        # Round heel-to-toe contacts. No metallic ringing or sharp clicks.
         s = self.sound
         if name == 'boots':
-            # Two close ranks, heel and sole slightly offset. Keep the
-            # subdued level of the other pawns, even for a two-square move.
-            for beat in (.008, .207):
-                for j in range(6):
-                    at = beat + j * .006 + self.rng.uniform(0, .004)
-                    s(at, .115, 138 + 10*j, .34, band=63, decay=25)
-                    s(at+.025, .094, 320 + 19*j, .22, band=145, decay=27)
-                    s(at+.043, .085, 850, .060, band=370)
-                s(beat+.008, .105, 112, .13, end=75, decay=28)
+            # Two tight heel strikes. Stagger the ranks, then let the
+            # soles slap together. Keep the gap between the two beats dry.
+            for beat, gain in [(.003, 1), (.239, .95)]:
+                for j in range(10):
+                    at = beat + self.rng.uniform(0, .019)
+                    g = self.rng.uniform(.68, 1.1) * gain
+                    s(at, .095, 156+5*j, .34*g, band=95, decay=30)
+                    s(at, .058, 780, .24*g, band=520, decay=48)
+                    s(at+.031, .074, 475, .31*g, band=195, decay=39)
+                    s(at+.032, .068, 2230, .31*g, band=1510, decay=58)
+                    s(at+.041, .098, 1560, .055*g, band=1150, decay=19)
+                s(beat+.008, .122, 130, .51*gain, end=68, decay=22)
+                s(beat+.039, .095, 310, .32*gain, end=160, decay=42)
+                s(beat+.073, .073, 1200, .18*gain, band=980, decay=35)
             return
         if name == 'hover':
             s(.01, .36, 324, .33, band=114, pulse=36)
@@ -127,6 +131,33 @@ class Cue:
         self.sound(at, duration, 345, .56, band=215)
         self.sound(at+.05, duration*.78, 1370, .19, band=710)
 
+    def tank(self, duration):
+        # Layer a rough idle, rising engine harmonics and two slightly
+        # offset runs of metal links. Midrange survives phone speakers.
+        t = np.arange(round(duration * RATE)) / RATE
+        x = t / duration
+        revs = 32 + 13*np.sin(np.pi*x)**.7 + 1.8*np.sin(17*x)
+        phase = 2*np.pi*np.cumsum(revs)/RATE
+        motor = sum(np.sin(i*phase + self.rng.uniform(-3,3))*v
+                    for i,v in [(1,.22),(2,.28),(3,.21),(4,.14),(5,.14),
+                                (6,.10),(8,.09),(11,.06),(14,.045),(17,.03)])
+        env = np.minimum(1,t/.035) * np.minimum(1,(duration-t)/.088)
+        self.mix(0, np.tanh(motor*1.6)*env, .45)
+        s = self.sound
+        s(0, duration, 200, .61, band=146, pulse=35)
+        s(0, duration, 607, .21, band=325, pulse=17)
+        at = .008
+        i = 0
+        while at < duration - .041:
+            for offset, gain in [(0,1),(.024,.53)]:
+                gain *= self.rng.uniform(.75,1.12)
+                s(at+offset, .058, 425+32*(i%3), .37*gain, band=215, decay=50)
+                s(at+offset, .048, 2040, .41*gain, band=1180, decay=64)
+                s(at+offset, .085, 961+46*(i%3), .103*gain, decay=39)
+                s(at+offset+.003, .067, 1774, .076*gain, decay=47)
+            at += .084 - .021*np.sin(np.pi*at/duration)
+            i += 1
+
     def contact(self, name):
         self.knock(.003, 268 if name == 'impact' else 340, .39)
         self.sound(.004, .21, 740, .46, band=510, decay=22)
@@ -159,10 +190,10 @@ class Cue:
                 s(at, .082, 370, .88*gain, band=265, decay=37)
                 s(at+.004, .074, 188, .32*gain, end=88, decay=35)
                 s(at+.023, .052, 2590, .12*gain, band=670, decay=39)
+        elif name == 'tank':
+            self.tank(.403)
         elif name == 'cannon':
-            s(0, .79, 151, .40, band=86, pulse=23)
-            for i in range(8):
-                self.knock(.025 + i*.091, 201 + i%3*21, .083)
+            self.tank(.845)
             at = 1.920 * .442
             s(at, .11, 960, .85, band=830, decay=38)
             s(at, .195, 213, 1.22, band=142, decay=15)
@@ -226,7 +257,9 @@ class Cue:
         power = np.cumsum(y*y)
         rms = np.sqrt(max(power[3528:] - power[:-3528]) / 3528)
         level = .073 if name in WALKS else .153 if name in CONTACT else .123
-        if name in SOFT:
+        if name == 'boots':
+            level = .125
+        elif name in SOFT:
             level = .052
         y *= min(.83 / abs(y).max(), level / rms)
         wav = ROOT / 'wav' / ('3d-' + name + '.wav')

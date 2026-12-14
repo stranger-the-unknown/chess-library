@@ -72,6 +72,7 @@ int _cursor(WidgetTester tester) =>
 /// testler Linux'ta koşuyor).
 class _FakeRecorder extends LinuxScreenRecorder {
   final events = <String>[];
+  bool portrait = false;
   String? prepareError;
   String? saved = 'Videolar/Chess Library/oyun.mp4';
   void Function(String?)? exit;
@@ -86,8 +87,9 @@ class _FakeRecorder extends LinuxScreenRecorder {
   }
 
   @override
-  Future<String?> begin(String name, {void Function(String?)? onExit}) async {
+  Future<String?> begin(String name, {bool vertical = false, void Function(String?)? onExit}) async {
     events.add('begin $name');
+    portrait = vertical;
     exit = onExit;
     return null;
   }
@@ -332,18 +334,20 @@ void main() {
       }, skip: _noRecordMenu);
     }
 
-    for (final size in const [Size(320, 568), Size(360, 800), Size(412, 1000)]) {
+    for (final size in const [Size(320, 568), Size(360, 800), Size(412, 1000), Size(1280, 720)]) {
       testWidgets('Dikey kayıtta 9:16 kırpma, hamle ve sonuç sabit $size',
           (tester) async {
         await _pump(tester, _game, size: size);
-        await _openMenuItem(tester, t('record.menu'));
+        final vertical = size.width == 1280 || size.height == 1000;
+        await _openMenuItem(tester, vertical ? 'Reels / Shorts' : t('record.menu'));
         await tester.pump(RecordingSession.settle);
+        expect(recorder.portrait, vertical);
         final board = tester.getRect(find.byType(ChessBoardWidget));
         final strip = tester.getRect(find.byType(MoveList));
         final crop = Rect.fromCenter(
           center: size.center(Offset.zero),
-          width: size.width,
-          height: size.width * 16 / 9,
+          width: size.width.clamp(0.0, size.height * 9 / 16),
+          height: (size.width * 16 / 9).clamp(0.0, size.height),
         );
         expect(board.top, greaterThan(crop.top + crop.height * .10));
         expect(strip.bottom, lessThan(crop.top + crop.height * .77));
@@ -743,6 +747,14 @@ void main() {
   });
 
   group('Ekran kaydı: Linux komutu', () {
+    test('Dikey kadraj GTK başlığını dışarıda bırakır', () {
+      expect(LinuxScreenRecorder.portraitCrop({
+        'width': 1290, 'height': 770, 'viewLeft': 5, 'viewTop': 45,
+        'viewWidth': 1280, 'viewHeight': 720,
+      }), ['!', 'videocrop','left=442','top=45','right=443','bottom=5']);
+      expect(LinuxScreenRecorder.portraitCrop({'width': 1080,'height': 2400}),
+        ['!', 'videocrop','left=0','top=240','right=0','bottom=240']);
+    });
     test('gerekenler varsa pencere ve ses çıkışıyla MP4 kaydı', () async {
       final folder = Directory.systemTemp.createTempSync('cl_record_');
       addTearDown(() => folder.deleteSync(recursive: true));
@@ -785,6 +797,11 @@ void main() {
       expect(process.signals, [ProcessSignal.sigint],
           reason: 'kesme sinyali: dosya düzgün kapanıyor');
       expect(saved, endsWith('Chess Library/Fischer - Spassky.mp4'));
+      expect(await recorder.begin('Shorts', vertical: true), isNull);
+      expect(launched, containsAllInOrder(['videocrop', 'left=303', 'top=0',
+        'right=304', 'bottom=0', 'videoscale', 'add-borders=false',
+        'video/x-raw,format=I420,width=1080,height=1920,pixel-aspect-ratio=1/1']));
+      await recorder.stop();
     });
 
     test('kendiliğinden ölen kaydedicinin dizinsiz dosyası "kaydedildi" değil',

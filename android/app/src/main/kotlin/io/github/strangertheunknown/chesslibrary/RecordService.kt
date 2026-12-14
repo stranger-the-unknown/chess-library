@@ -145,7 +145,7 @@ object Capture {
     }
 
     /** Kaydı başlatır; hata metni ya da null. */
-    fun begin(context: Context, name: String, sounds: GameSounds): String? {
+    fun begin(context: Context, name: String, sounds: GameSounds, vertical: Boolean): String? {
         val current = projection ?: return "ekran yansıtma hazır değil"
         return try {
             val metrics = context.resources.displayMetrics
@@ -158,7 +158,7 @@ object Capture {
             val w = bounds?.width() ?: metrics.widthPixels
             val h = bounds?.height() ?: metrics.heightPixels
             val created =
-                Mp4Writer(context.applicationContext, current, w, h, metrics.densityDpi, name, sounds)
+                Mp4Writer(context.applicationContext, current, w, h, metrics.densityDpi, name, sounds, vertical)
             try {
                 created.start()
             } catch (e: Exception) {

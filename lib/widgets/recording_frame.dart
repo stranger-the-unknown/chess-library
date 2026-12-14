@@ -4,7 +4,7 @@ import '../models/move_entry.dart';
 import 'move_list.dart';
 
 /// Keep all important content inside the middle 9:16 crop of a tall phone.
-/// Normal and landscape playback retain the interactive layout.
+/// Regular screen recordings in landscape retain the interactive layout.
 class RecordingFrame extends StatelessWidget {
   const RecordingFrame({
     super.key,
@@ -16,6 +16,15 @@ class RecordingFrame extends StatelessWidget {
     this.result,
     this.blackFirst = false,
   });
+
+  static PopupMenuItem<String> menuItem() => const PopupMenuItem(
+        value: 'vertical',
+        child: ListTile(
+          leading: Icon(Icons.stay_current_portrait_rounded),
+          title: Text('Reels / Shorts'),
+          subtitle: Text('9:16 · 1080 × 1920'),
+        ),
+      );
 
   final Widget header, board;
   final Widget? lowerPlayer, result;

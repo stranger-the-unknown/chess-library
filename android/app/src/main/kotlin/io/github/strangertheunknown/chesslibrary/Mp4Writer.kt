@@ -36,12 +36,15 @@ import java.util.concurrent.ConcurrentLinkedQueue
 class Mp4Writer(
     private val context: Context,
     private val projection: MediaProjection,
-    displayWidth: Int,
-    displayHeight: Int,
+    private val displayWidth: Int,
+    private val displayHeight: Int,
     private val dpi: Int,
     private val name: String,
     private val sounds: GameSounds,
+    private val vertical: Boolean,
 ) {
+    private var portrait: PortraitSurface? = null
+    private var encoderSurface: android.view.Surface? = null
     private val width: Int
     private val height: Int
     private val video = MediaCodec.createEncoderByType(VIDEO_MIME)
@@ -84,11 +87,14 @@ class Mp4Writer(
     init {
         // Kodlayıcının desteklediği en büyük boyut: ekran boyutu, gerekirse
         // orantılı küçültülmüş; kenarlar çift sayı.
-        val caps = video.codecInfo.getCapabilitiesForType(VIDEO_MIME).videoCapabilities
+        val caps = requireNotNull(video.codecInfo.getCapabilitiesForType(VIDEO_MIME).videoCapabilities)
         var scale = 1.0
         var w: Int
         var h: Int
-        while (true) {
+        if (vertical) {
+            w = PortraitSurface.WIDTH
+            h = PortraitSurface.HEIGHT
+        } else while (true) {
             w = ((displayWidth * scale).toInt() / 2) * 2
             h = ((displayHeight * scale).toInt() / 2) * 2
             if (caps.isSizeSupported(w, h) || scale < 0.3) break
@@ -100,6 +106,12 @@ class Mp4Writer(
 
     /** Kaydı başlatır; olmazsa hatayı fırlatır. */
     fun start() {
+        if (vertical) {
+            val caps = requireNotNull(video.codecInfo.getCapabilitiesForType(VIDEO_MIME).videoCapabilities)
+            check(caps.areSizeAndRateSupported(width, height, FPS.toDouble())) {
+                "H.264 1080 × 1920 / 30 fps"
+            }
+        }
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, "$name.mp4")
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
@@ -129,6 +141,7 @@ class Mp4Writer(
         }
         video.configure(videoFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         val surface = video.createInputSurface()
+        encoderSurface = surface
 
         val audioFormat = MediaFormat.createAudioFormat(AUDIO_MIME, SAMPLE_RATE, 1).apply {
             setInteger(
@@ -144,13 +157,24 @@ class Mp4Writer(
         video.start()
         audio.start()
         sounds.onPlayed = { name, at -> played.add(name to at) }
+        val source = if (vertical) {
+            val crop = PortraitSurface(surface, displayWidth, displayHeight) { error ->
+                incomplete = true
+                Log.e(TAG, "Dikey video", error)
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    if (capturing) Capture.finish(fromOutside = true)
+                }
+            }
+            portrait = crop
+            crop.open()
+        } else surface
         display = projection.createVirtualDisplay(
             "ChessLibraryRecord",
-            width,
-            height,
+            if (vertical) displayWidth else width,
+            if (vertical) displayHeight else height,
             dpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            surface,
+            source,
             null,
             null,
         )
@@ -173,12 +197,15 @@ class Mp4Writer(
         sounds.onPlayed = null
         runCatching { display?.release() }
         display = null
+        runCatching { portrait?.close() }.onFailure { incomplete = true }
+        portrait = null
         runCatching {
             videoThread?.join(2_000)
             audioThread?.join(2_000)
         }
         runCatching { video.stop() }
         runCatching { video.release() }
+        runCatching { encoderSurface?.release() }
         runCatching { audio.stop() }
         runCatching { audio.release() }
         synchronized(lock) {
@@ -208,6 +235,8 @@ class Mp4Writer(
         // sonra da kare alıyordu.
         display?.release()
         display = null
+        runCatching { portrait?.close() }.onFailure { incomplete = true }
+        portrait = null
         try {
             // Ses izi durma anına kadar tamamlanıyor (bkz. pumpAudio).
             audioThread?.join(15_000)
@@ -234,6 +263,7 @@ class Mp4Writer(
         sounds.onPlayed = null
         runCatching { video.stop() }
         runCatching { video.release() }
+        runCatching { encoderSurface?.release() }
         runCatching { audio.stop() }
         runCatching { audio.release() }
         val ok = synchronized(lock) {

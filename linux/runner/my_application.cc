@@ -44,6 +44,17 @@ static void window_method_cb(FlMethodChannel* channel,
       fl_value_set_string_take(
           result, "height",
           fl_value_new_int(gdk_window_get_height(gdk_window) * scale));
+      GtkWidget* view = gtk_bin_get_child(GTK_BIN(self->window));
+      gint x = 0, y = 0;
+      if (view != nullptr && gtk_widget_translate_coordinates(
+              view, GTK_WIDGET(self->window), 0, 0, &x, &y)) {
+        fl_value_set_string_take(result, "viewLeft", fl_value_new_int(x * scale));
+        fl_value_set_string_take(result, "viewTop", fl_value_new_int(y * scale));
+        fl_value_set_string_take(result, "viewWidth",
+            fl_value_new_int(gtk_widget_get_allocated_width(view) * scale));
+        fl_value_set_string_take(result, "viewHeight",
+            fl_value_new_int(gtk_widget_get_allocated_height(view) * scale));
+      }
       response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
     } else {
       response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));

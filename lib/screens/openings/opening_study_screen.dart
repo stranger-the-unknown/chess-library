@@ -549,6 +549,7 @@ class _StudyViewState extends State<_StudyView> {
 
   /// Kayıt sürüyor: ekran dokunuşlara ve geri tuşuna kapalı.
   bool _recordingLocked = false;
+  bool _verticalRecording = false;
 
   /// İzleme bitince (ya da durunca) tamamlanır; kayıt bunu bekliyor.
   Completer<void>? _watchDone;
@@ -566,7 +567,8 @@ class _StudyViewState extends State<_StudyView> {
 
   /// "Ekran kaydı al": varyantı izle kipinde baştan sona oynatıp kaydı
   /// uygulama başlatıyor ve bitiriyor ([RecordingSession]).
-  Future<void> _recordScreen() => RecordingSession.run(
+  Future<void> _recordScreen({bool vertical = false}) => RecordingSession.run(
+        vertical: vertical,
         context: context,
         title: '${widget.opening.family} - ${widget.opening.variation}',
         rewind: () {
@@ -586,7 +588,10 @@ class _StudyViewState extends State<_StudyView> {
         stopWatch: _stopAutoPlay,
         setLocked: (locked) {
           if (!mounted) return;
-          setState(() => _recordingLocked = locked);
+          setState(() {
+            _recordingLocked = locked;
+            _verticalRecording = locked && vertical;
+          });
           if (!locked && _analysisBeforeRecording) {
             _analysisBeforeRecording = false;
             _setAnalysis(true);
@@ -849,6 +854,9 @@ class _StudyViewState extends State<_StudyView> {
                     ),
                   );
                   break;
+                case 'vertical':
+                  _recordScreen(vertical: true);
+                  break;
                 case 'record':
                   _recordScreen();
                   break;
@@ -903,6 +911,9 @@ class _StudyViewState extends State<_StudyView> {
               // Varyantı baştan sona izletip kaydı kendisi alıyor.
               if (ScreenRecording.platformSupported &&
                   widget.opening.uciMoves.isNotEmpty)
+                RecordingFrame.menuItem(),
+              if (ScreenRecording.platformSupported &&
+                  widget.opening.uciMoves.isNotEmpty)
                 PopupMenuItem(
                   value: 'record',
                   child: Text(t('record.menu')),
@@ -913,8 +924,12 @@ class _StudyViewState extends State<_StudyView> {
       ),
       body: SafeArea(
         // Üst çubuk yokken (kayıt) üstteki boşluğu SafeArea veriyor.
-        top: _recordingLocked,
-        child: _recordingLocked && MediaQuery.orientationOf(context) == Orientation.portrait
+        top: _recordingLocked && !_verticalRecording,
+        bottom: !_verticalRecording,
+        left: !_verticalRecording,
+        right: !_verticalRecording,
+        child: _verticalRecording || (_recordingLocked &&
+                MediaQuery.orientationOf(context) == Orientation.portrait)
             ? RecordingFrame(
                 header: _header(scheme),
                 board: _boardArea(practiceSide, arrows, double.infinity),

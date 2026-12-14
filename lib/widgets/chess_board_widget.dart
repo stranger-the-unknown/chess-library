@@ -11,6 +11,7 @@ import 'piece_widget.dart';
 import 'cursors.dart';
 import 'board_background.dart';
 import 'cinematic_board.dart';
+import 'castle_motion.dart';
 import 'army_sheet.dart';
 
 /// Tahtaya çizilen ok (motor ipucu, çözüm gösterimi).
@@ -119,6 +120,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     duration: const Duration(milliseconds: 170),
   );
   engine.ChessMove? _animatingMove;
+  CastleMotion? get _castle => CastleMotion.resolve(widget.game, _animatingMove);
 
   /// Parmağın/farenin bıraktığı son yer.
   ///
@@ -219,7 +221,9 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
         _impactPending = _duel && settings.soundEnabled;
         _animation.duration = _duel
             ? SettingsService.duelTime
-            : settings.moveTime;
+            : !settings.cinematic && CastleMotion.resolve(widget.game, current) != null
+                ? const Duration(milliseconds: 320)
+                : settings.moveTime;
         _animatingMove = current;
         _animatingPiece = piece;
         _animation.forward(from: 0).whenComplete(() {
@@ -691,8 +695,13 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
         CustomPaint(
             painter:
                 _ArrowPainter(arrows: widget.arrows, flipped: widget.flipped)),
-      if (!depth && visible && _animatingMove != null)
+      if (!depth && visible && _animatingMove != null) ...[
+        if (_castle case final castle? when !castle.inFront(widget.flipped))
+          _buildAnimatedPiece(square, rook: castle),
         _buildAnimatedPiece(square),
+        if (_castle case final castle? when castle.inFront(widget.flipped))
+          _buildAnimatedPiece(square, rook: castle),
+      ],
       if (!depth && visible && _dragFrom != null && _dragPosition != null)
         _buildDraggedPiece(square),
       if (_marked.isNotEmpty || _userArrows.isNotEmpty || _markFrom != null)
@@ -913,13 +922,14 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
 
   List<Widget> _buildPieces(double square) {
     final widgets = <Widget>[];
+    final rookDest = _castle?.to;
     for (int i = 0; i < 64; i++) {
       final piece = widget.game.board[i];
       if (piece == null) continue;
       final position = engine.Position.fromIndex(i);
 
       // Sürüklenen ya da animasyonu süren taş ayrı katmanda çizilir.
-      if (_dragFrom == position) continue;
+      if (_dragFrom == position || rookDest == position) continue;
       if (_animatingMove?.to == position && _animatingPiece != null) continue;
 
       final offset = _offsetFor(position, square);
@@ -978,15 +988,18 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     }).toList();
   }
 
-  Widget _buildAnimatedPiece(double square) {
+  Widget _buildAnimatedPiece(double square, {CastleMotion? rook}) {
     final move = _animatingMove!;
-    final start = _offsetFor(move.from, square);
-    final end = _offsetFor(move.to, square);
+    final castle = _castle;
+    final start = _offsetFor(rook?.from ?? move.from, square);
+    final end = _offsetFor(rook?.to ?? move.to, square);
     return AnimatedBuilder(
       animation: _animation,
       builder: (context, child) {
-        final t = Curves.easeOutCubic.transform(_animation.value);
-        final position = Offset.lerp(start, end, t)!;
+        final t = _animation.value;
+        final position = rook?.rookPoint(start, end, square, t, widget.flipped) ??
+            Offset.lerp(start, end, castle == null ? Curves.easeOutCubic.transform(t) :
+                Curves.easeInOut.transform(castle.kingTime(t)))!;
         return Positioned(
           left: position.dx,
           top: position.dy,
@@ -996,7 +1009,7 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
         );
       },
       child: Center(
-        child: PieceWidget(piece: _animatingPiece!, size: square * 0.92),
+        child: PieceWidget(piece: rook?.rook ?? _animatingPiece!, size: square * 0.92),
       ),
     );
   }

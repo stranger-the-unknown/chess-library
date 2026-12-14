@@ -6,6 +6,7 @@ import '../models/chess_engine.dart' as engine;
 import '../services/settings_service.dart'
     show ArmySet, BoardModel, BoardAssets, BoardAngle, CoordinateStyle;
 import 'army_sheet.dart';
+import 'castle_motion.dart';
 
 part 'board_model.dart';
 part 'encounter.dart';
@@ -151,8 +152,14 @@ class SculptedArmy extends CustomPainter {
     }
 
     final dest = move?.to;
+    final castle = CastleMotion.resolve(game, move);
+    void drawRook(CastleMotion path) {
+      if (path.to == dragFrom) return;
+      draw(path.rook, path.rookPoint(origin(path.from), origin(path.to),
+          cell, motion.value, flipped), walk: path.rookTime(motion.value));
+    }
     final t = !duel
-        ? motion.value
+        ? castle?.kingTime(motion.value) ?? motion.value
         : motion.value < .2
             ? motion.value * 2.5
             : .5 + .5 * ((motion.value - .8) / .2).clamp(0.0, 1.0);
@@ -169,9 +176,10 @@ class SculptedArmy extends CustomPainter {
       final piece = game.board[index];
       if (piece == null) continue;
       final pos = engine.Position.fromIndex(index);
-      if (pos == dragFrom || pos == dest) continue;
+      if (pos == dragFrom || pos == dest || pos == castle?.to) continue;
       draw(piece, origin(pos), ready: pos == selected);
     }
+    if (castle != null && !castle.inFront(flipped)) drawRook(castle);
     if (dest != null && dest != dragFrom) {
       final piece = game.pieceAt(dest);
       if (piece != null) {
@@ -201,6 +209,7 @@ class SculptedArmy extends CustomPainter {
         }
       }
     }
+    if (castle != null && castle.inFront(flipped)) drawRook(castle);
     if (dragFrom != null && pointer != null) {
       final piece = game.pieceAt(dragFrom!);
       if (piece != null) {
