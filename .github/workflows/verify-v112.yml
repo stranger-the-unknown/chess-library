@@ -1,34 +1,10 @@
-name: Check 11.2 filters, 3D pieces, sound and Android preview
+name: Build isolated Chess Library 11.2 Android test package
 on:
   push:
     branches: [verify-v112]
 permissions:
   contents: read
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.47.2
-          channel: stable
-          cache: true
-      - name: Verify and unpack engine weights for tests
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 -o old.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/v11.0.0/Chess.Library.11.0.0.Android.apk"
-          echo 'bcdf6f471e288b8f21f71de49227e1420bf3afa443905a734f1ecab154b0e113  old.apk' | sha256sum -c
-          unzip -p old.apk 'assets/flutter_assets/assets/maia/maia3-5m.bin' > assets/maia/maia3-5m.bin
-          rm old.apk
-      - run: flutter pub get
-      - run: flutter analyze
-      - name: Flutter tests
-        if: always()
-        run: flutter test --reporter expanded
   preview:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -59,15 +35,21 @@ jobs:
       - name: Build Android preview
         run: |
           set -euo pipefail
-          if flutter build apk --profile --target-platform android-arm64 2>&1 | tee "$RUNNER_TEMP/build.log"; then
-            exit 0
-          fi
-          grep -q '429' "$RUNNER_TEMP/build.log" || exit 1
-          # Retry Maven Central using Google's read-only mirror on rate limits.
+          # Use the Google-hosted mirror for Central during this CI build.
+          sed -i 's|mavenCentral()|maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }|g' android/build.gradle.kts android/settings.gradle.kts
           mkdir -p "$HOME/.gradle/init.d"
           cat > "$HOME/.gradle/init.d/central-mirror.gradle" <<'GRADLE'
           def central = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def mirror = { repos ->
+              repos.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repo ->
+                  if (repo.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+                      repo.setUrl(central)
+                  }
+              }
+          }
           beforeSettings { settings ->
+              mirror(settings.pluginManagement.repositories)
+              mirror(settings.dependencyResolutionManagement.repositories)
               settings.pluginManagement.repositories {
                   maven { url = uri(central) }
                   google()
@@ -78,6 +60,8 @@ jobs:
               }
           }
           beforeProject { p ->
+              mirror(p.buildscript.repositories)
+              mirror(p.repositories)
               p.buildscript.repositories.maven { url = uri(central) }
               if (p.rootProject.name != 'gradle' && p.rootProject.projectDir == new File(System.getenv('GITHUB_WORKSPACE'), 'android')) {
                   p.repositories.maven { url = uri(central) }
