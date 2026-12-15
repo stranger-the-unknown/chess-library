@@ -473,6 +473,9 @@ taşıma, silme.
   büyük-küçük harf, Türkçe harfler ve kelime sırası fark etmez, adın
   bir parçası yeter ("carl" ile "Magnus Carlsen" bulunur). Açıkken
   üstteki şerit neyin filtrelendiğini ve kaç oyun kaldığını yazar.
+  Her liste bu filtreleri, okundu veya favori seçimini ve numara aralığını
+  sen temizleyene kadar saklar. Uygulamayı kapatıp açsan da korunurlar.
+  Arama kutusundaki metin ve sıralama geçicidir.
 - **Sıralama** başlıktaki okla tersine çevrilir; filtre değişince
   varsayılana döner.
 - **Aralık göster**: listeyi belirli bir numara aralığına daraltır, üstteki

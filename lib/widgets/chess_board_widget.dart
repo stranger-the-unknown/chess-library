@@ -7,6 +7,7 @@ import '../models/chess_engine.dart' as engine;
 import '../services/settings_service.dart';
 import '../services/sound_service.dart';
 import '../theme/app_theme.dart';
+import 'active_pieces.dart';
 import 'piece_widget.dart';
 import 'cursors.dart';
 import 'board_background.dart';
@@ -529,44 +530,77 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     List<engine.ChessMove> candidates,
   ) {
     final scheme = Theme.of(context).colorScheme;
+    const names = {
+      engine.PieceType.queen: 'game.queen',
+      engine.PieceType.rook: 'game.rook',
+      engine.PieceType.bishop: 'game.bishop',
+      engine.PieceType.knight: 'game.knight',
+    };
+
+    Widget choice(BuildContext dialog, PieceIcon icon, engine.PieceType type,
+        double width) {
+      final radius = BorderRadius.circular(12);
+      return SizedBox(
+        width: width,
+        child: Material(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: radius,
+          child: InkWell(
+            mouseCursor: kClickable,
+            borderRadius: radius,
+            onTap: () => Navigator.pop(
+              dialog,
+              candidates.firstWhere((m) => m.promotion == type),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  icon(engine.Piece(type, color), (width - 8).clamp(40.0, 60.0).toDouble()),
+                  Text(t(names[type]!),
+                      style: Theme.of(context).textTheme.labelMedium),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return showDialog<engine.ChessMove>(
       context: context,
-      barrierDismissible: true,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(t('game.promotion')),
-        content: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            for (final type in const [
-              engine.PieceType.queen,
-              engine.PieceType.rook,
-              engine.PieceType.bishop,
-              engine.PieceType.knight,
-            ])
-              if (candidates.any((m) => m.promotion == type))
-                InkWell(
-                  mouseCursor: kClickable,
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => Navigator.pop(
-                    dialogContext,
-                    candidates.firstWhere((m) => m.promotion == type),
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: PieceWidget(
-                      piece: engine.Piece(type, color),
-                      size: 46,
-                    ),
-                  ),
-                ),
-          ],
-        ),
-      ),
+      builder: (dialog) {
+        const gap = 6.0;
+        // Allow for dialog insets (2 × 12) and content padding (2 × 10).
+        final available = MediaQuery.sizeOf(dialog).width - 44;
+        final columns = available >= 250 &&
+                MediaQuery.textScalerOf(dialog).scale(12) <= 16
+            ? 4
+            : 2;
+        final width = (available.clamp(0.0, 298.0) - (columns - 1) * gap) / columns;
+        return AlertDialog(
+          title: Text(t('game.promotion')),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+          contentPadding: const EdgeInsets.fromLTRB(10, 16, 10, 20),
+          scrollable: true,
+          content: SizedBox(
+            width: 298,
+            child: ActivePieces(
+              builder: (icon) => Wrap(
+                alignment: WrapAlignment.center,
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final type in names.keys)
+                    if (candidates.any((m) => m.promotion == type))
+                      choice(dialog, icon, type, width),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 

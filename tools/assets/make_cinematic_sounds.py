@@ -76,14 +76,18 @@ class Cue:
             return
         if name == 'hover':
             s(.01, .36, 324, .33, band=114, pulse=36)
+            s(.02, .33, 1410, .052, band=445, pulse=36)
             s(.03, .32, 510, .09, band=155)
             return
         if name == 'robe':
             s(.005, .33, 490, .31, band=210)
+            s(.075, .246, 1260, .065, band=430)
             s(.18, .16, 267, .11, end=199)
             return
         if name == 'cloak':
             s(.014, .34, 342, .28, band=127)
+            s(.046, .18, 970, .084, band=410)
+            s(.146, .176, 1460, .048, band=480)
             s(.17, .187, 236, .13, band=69)
             return
         # Step spacing, body resonance, and the soft texture of the surface.
@@ -95,6 +99,24 @@ class Cue:
             'tread': (.213, 166, 308, 106),
             'elf': (.178, 276, 441, 139),
         }[name]
+        # A soft midrange impact followed by material-specific detail.
+        # Keep it short so the second step stays distinct on a phone.
+        for at, gain in [(.042, 1), (gap + .031, .93)]:
+            s(at, .069, 840, .15*gain, band=335)
+            if name == 'leaves':
+                for i in range(4):
+                    s(at+.013*i, .043, 1360+180*i, .053*gain, band=515)
+            elif name == 'elf':
+                s(at+.009, .081, 1250, .093*gain, band=365)
+                s(at+.033, .085, 1720, .039*gain, band=430)
+            elif name == 'sand':
+                s(at+.016, .104, 1600, .084*gain, band=600, pulse=65)
+            elif name == 'steel':
+                s(at+.029, .077, 1690, .069*gain, band=290)
+                s(at+.048, .094, 1240, .045*gain, band=114)
+            else:
+                s(at+.012, .063, 1310 if name == 'march' else 1100,
+                  .105*gain, band=450)
         if name in PAWNS or name == 'elf':
             # A padded footfall has a rounded onset and no pitched chirp.
             for at, pitch in [(.012, 1), (gap, .92)]:
@@ -242,6 +264,8 @@ class Cue:
             speed = dict(roll=0, charge=0, drive=28, tracks=23, drone=62, rotor=14)[name]
             s(0, d, 426 if name == 'drone' else 259, .43, band=139, pulse=speed)
             if name in ('drone', 'rotor'):
+                s(.04, d-.08, 1490 if name == 'drone' else 1120,
+                  .063, band=425, pulse=speed)
                 s(.02, d-.04, 386 if name == 'drone' else 170, .12,
                   end=510 if name == 'drone' else 138, pulse=speed)
             else:
@@ -256,11 +280,11 @@ class Cue:
         # Match the strongest 80 ms across sparse and sustained sounds.
         power = np.cumsum(y*y)
         rms = np.sqrt(max(power[3528:] - power[:-3528]) / 3528)
-        level = .073 if name in WALKS else .153 if name in CONTACT else .123
+        level = .099 if name in WALKS else .153 if name in CONTACT else .123
         if name == 'boots':
             level = .125
         elif name in SOFT:
-            level = .052
+            level = .094
         y *= min(.83 / abs(y).max(), level / rms)
         wav = ROOT / 'wav' / ('3d-' + name + '.wav')
         with wave.open(str(wav), 'wb') as out:

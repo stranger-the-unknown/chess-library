@@ -11,6 +11,7 @@ import '../l10n/app_strings.dart';
 import '../models/game_filter.dart';
 import '../models/pgn_parser.dart';
 import '../models/playlist.dart';
+import '../models/playlist_filters.dart';
 import '../models/puzzle_search.dart';
 import '../services/file_pick.dart';
 import '../services/pgn_import_service.dart';
@@ -23,9 +24,6 @@ import '../widgets/range_dialog.dart';
 import 'list_game_screen.dart';
 import '../widgets/player_side.dart';
 import '../widgets/cursors.dart';
-
-/// Liste içindeki oyun süzgeci.
-enum _GameFilter { all, unread, read, favorites }
 
 /// Bir listedeki kayıtlı oyunlar.
 class PlaylistDetailScreen extends StatefulWidget {
@@ -50,10 +48,11 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
   String? _player;
   bool _loading = true;
   String _query = '';
-  _GameFilter _filter = _GameFilter.all;
+  GameStatusFilter _filter = GameStatusFilter.all;
 
   /// Oyuncu ve sonuç süzgeci; üç nokta menüsünden kuruluyor.
   GameFilter _gameFilter = GameFilter.none;
+
   /// Liste kitaptaki sırayla gelir; ok bunu tersine çevirir.
   bool _descending = false;
 
@@ -89,10 +88,18 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     // playlistById analiz listelerini de buluyor; yalnızca
     // loadPlaylists()'e bakmak analiz listelerini boş gösteriyordu.
     final playlist = await _storage.playlistById(widget.playlistId);
-    final black =
-        (await _storage.blackPlaylists()).contains(widget.playlistId);
+    final black = (await _storage.blackPlaylists()).contains(widget.playlistId);
     final player = (await _storage.playlistPlayers())[widget.playlistId];
+    final saved = _loading
+        ? await _storage.playlistFilters(widget.playlistId)
+        : null;
     if (!mounted) return;
+
+    if (_loading && saved != null) {
+      _filter = saved.status;
+      _gameFilter = saved.games;
+      _range = saved.range;
+    }
 
     _numbers.clear();
     if (playlist != null) {
@@ -107,6 +114,13 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       _player = player;
       _loading = false;
     });
+  }
+
+  void _changeFilters(VoidCallback change) {
+    setState(change);
+    final snapshot =
+        PlaylistFilters(games: _gameFilter, status: _filter, range: _range);
+    _guard(() => _storage.setPlaylistFilters(widget.playlistId, snapshot));
   }
 
   /// Bu listenin oyunları siyahın gözünden açılsın mı?
@@ -370,16 +384,16 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
         }
       }
       switch (_filter) {
-        case _GameFilter.unread:
+        case GameStatusFilter.unread:
           if (game.read) return false;
           break;
-        case _GameFilter.read:
+        case GameStatusFilter.read:
           if (!game.read) return false;
           break;
-        case _GameFilter.favorites:
+        case GameStatusFilter.favorites:
           if (!game.favorite) return false;
           break;
-        case _GameFilter.all:
+        case GameStatusFilter.all:
           break;
       }
       if (!_gameFilter.matches(game)) return false;
@@ -532,7 +546,6 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
   /// Numaralar süzgeçten bağımsızdır; kullanıcı satırda gördüğü numarayı
   /// yazar.
 
-
   /// Seçilen oyunları toplu analize gönderir.
   /// Seçilen oyunları kuyruğa verir; sıra [analysisOrder] ile kuruluyor.
 
@@ -555,7 +568,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       ),
     );
     if (result == null || !mounted) return;
-    setState(() => _range = (result.$1, result.$2));
+    _changeFilters(() => _range = (result.$1, result.$2));
   }
 
   Future<void> _markRange() async {
@@ -623,9 +636,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: _descending
-                ? t('puzzles.sortOldest')
-                : t('puzzles.sortNewest'),
+            tooltip:
+                _descending ? t('puzzles.sortOldest') : t('puzzles.sortNewest'),
             icon: Icon(
               _descending
                   ? Icons.arrow_downward_rounded
@@ -633,11 +645,11 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
             ),
             onPressed: () => setState(() => _descending = !_descending),
           ),
-            IconButton(
-              tooltip: t('pgn.importIntoList'),
-              icon: const Icon(Icons.file_open_outlined),
-              onPressed: _importPgnFile,
-            ),
+          IconButton(
+            tooltip: t('pgn.importIntoList'),
+            icon: const Icon(Icons.file_open_outlined),
+            onPressed: _importPgnFile,
+          ),
           IconButton(
             tooltip: t('lists.exportPgn'),
             icon: const Icon(Icons.ios_share_rounded),
@@ -725,23 +737,23 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                   options: [
                     FilterOption(
                       label: t('puzzles.filterAll'),
-                      selected: _filter == _GameFilter.all,
-                      onTap: () => _selectFilter(_GameFilter.all),
+                      selected: _filter == GameStatusFilter.all,
+                      onTap: () => _selectFilter(GameStatusFilter.all),
                     ),
                     FilterOption(
                       label: t('lists.filterUnread'),
-                      selected: _filter == _GameFilter.unread,
-                      onTap: () => _selectFilter(_GameFilter.unread),
+                      selected: _filter == GameStatusFilter.unread,
+                      onTap: () => _selectFilter(GameStatusFilter.unread),
                     ),
                     FilterOption(
                       label: t('lists.filterRead'),
-                      selected: _filter == _GameFilter.read,
-                      onTap: () => _selectFilter(_GameFilter.read),
+                      selected: _filter == GameStatusFilter.read,
+                      onTap: () => _selectFilter(GameStatusFilter.read),
                     ),
                     FilterOption(
                       label: t('common.favorites'),
-                      selected: _filter == _GameFilter.favorites,
-                      onTap: () => _selectFilter(_GameFilter.favorites),
+                      selected: _filter == GameStatusFilter.favorites,
+                      onTap: () => _selectFilter(GameStatusFilter.favorites),
                     ),
                   ],
                 ),
@@ -778,7 +790,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       builder: (_) => GameFilterDialog(filter: _gameFilter),
     );
     if (chosen == null || !mounted) return;
-    setState(() => _gameFilter = chosen);
+    _changeFilters(() => _gameFilter = chosen);
   }
 
   /// Şeritte yazan özet: yalnızca doldurulmuş alanlar.
@@ -848,7 +860,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
             tooltip: t('lists.filterClear'),
             icon: const Icon(Icons.close_rounded, size: 18),
             color: scheme.onSecondaryContainer,
-            onPressed: () => setState(() => _gameFilter = GameFilter.none),
+            onPressed: () =>
+                _changeFilters(() => _gameFilter = GameFilter.none),
           ),
         ],
       ),
@@ -880,7 +893,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
             tooltip: t('common.clearSelection'),
             icon: const Icon(Icons.close_rounded, size: 18),
             color: scheme.onSecondaryContainer,
-            onPressed: () => setState(() => _range = null),
+            onPressed: () => _changeFilters(() => _range = null),
           ),
         ],
       ),
@@ -889,40 +902,40 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
 
   Widget _list(List<SavedGame> visible, ColorScheme scheme) {
     return visible.isEmpty
-                  ? Center(
-                      child: Text(
-                        t('lists.noMatch'),
-                        style: TextStyle(color: scheme.onSurfaceVariant),
-                      ),
-                    )
-                  : ContentInset(
-                      // Telefonun gezinme çubuğu ekranın altından yer
-                      // kapıyor; son satır oraya denk gelirse tıklanamıyor.
-                      padding: EdgeInsets.fromLTRB(
-                        16,
-                        8,
-                        16,
-                        // "Devam et" düğmesi son satırı örtmesin.
-                        90 + MediaQuery.viewPaddingOf(context).bottom,
-                      ),
-                      builder: (context, padding) => ListView.separated(
-                        key: const Key('gameList'),
-                        padding: padding,
-                        itemCount: visible.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 8),
-                        itemBuilder: (context, index) =>
-                            _gameTile(visible[index], scheme),
-                      ),
-                    );
+        ? Center(
+            child: Text(
+              t('lists.noMatch'),
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+          )
+        : ContentInset(
+            // Telefonun gezinme çubuğu ekranın altından yer
+            // kapıyor; son satır oraya denk gelirse tıklanamıyor.
+            padding: EdgeInsets.fromLTRB(
+              16,
+              8,
+              16,
+              // "Devam et" düğmesi son satırı örtmesin.
+              90 + MediaQuery.viewPaddingOf(context).bottom,
+            ),
+            builder: (context, padding) => ListView.separated(
+              key: const Key('gameList'),
+              padding: padding,
+              itemCount: visible.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (context, index) =>
+                  _gameTile(visible[index], scheme),
+            ),
+          );
   }
 
   /// Süzgeci değiştirir ve sıralamayı varsayılana döndürür.
   ///
   /// Ters sıralama çoğunlukla tek bir bakış için açılıyor; süzgeç
   /// değişince o iş bitmiş oluyor. Bulmaca listesindeki kuralla aynı.
-  void _selectFilter(_GameFilter value) {
+  void _selectFilter(GameStatusFilter value) {
     if (_filter == value) return;
-    setState(() {
+    _changeFilters(() {
       _filter = value;
       _descending = false;
     });
@@ -981,8 +994,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       child: InkWell(
         mouseCursor: kClickable,
         borderRadius: BorderRadius.circular(14),
-        onTap: () =>
-            _openGame(game),
+        onTap: () => _openGame(game),
         child: Padding(
           padding: EdgeInsets.fromLTRB(compact ? 2 : 6, 10, 6, 10),
           child: Row(
@@ -1006,7 +1018,9 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                     ? t('common.favoriteRemove')
                     : t('common.favoriteAdd'),
                 icon: Icon(
-                  game.favorite ? Icons.star_rounded : Icons.star_border_rounded,
+                  game.favorite
+                      ? Icons.star_rounded
+                      : Icons.star_border_rounded,
                   size: 20,
                   color:
                       game.favorite ? scheme.warning : scheme.onSurfaceVariant,
@@ -1095,7 +1109,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
-                        if (game.result != null) _resultChip(game.result!, scheme),
+                        if (game.result != null)
+                          _resultChip(game.result!, scheme),
                         // PGN'de tarih varsa; eksikse yalnızca yıl, yıl
                         // da yoksa hiç yazılmıyor.
                         if (game.displayDate != null)

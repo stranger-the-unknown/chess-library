@@ -493,7 +493,9 @@ delete them.
   upper and lower case, Turkish letters and the order of the words
   make no difference, and a part of the name is enough ("carl" finds
   "Magnus Carlsen"). While it is on, a banner says what is filtered
-  and how many games are left.
+  and how many games are left. Each list remembers these filters, its
+  read or favorite selection and number range until you clear them, even
+  after restarting the app. Text search and sorting are temporary.
 - **Sorting** is reversed with the arrow in the title bar and goes back
   to the default when the filter changes.
 - **Show a range** narrows the list to a stretch of numbers and is closed

@@ -393,6 +393,10 @@ class Strings {
     'pgn.fenIgnored': 'Başlıktaki konum okunamadı',
     'game.pgnSkipped': '{count} hamle okunamadı: {tokens}',
     'game.promotion': 'Terfi',
+    'game.queen': 'Vezir',
+    'game.rook': 'Kale',
+    'game.bishop': 'Fil',
+    'game.knight': 'At',
     'game.resign': 'Pes et',
     'game.resignMessage': 'Oyunu terk ediyorsun; rakip kazanmış sayılacak. '
         'Emin misin?',
@@ -1126,6 +1130,10 @@ class Strings {
     'pgn.fenIgnored': 'Header position could not be read',
     'game.pgnSkipped': '{count} moves could not be read: {tokens}',
     'game.promotion': 'Promotion',
+    'game.queen': 'Queen',
+    'game.rook': 'Rook',
+    'game.bishop': 'Bishop',
+    'game.knight': 'Knight',
     'game.resign': 'Resign',
     'game.resignMessage':
         'You are giving up the game; your opponent will be recorded as the '

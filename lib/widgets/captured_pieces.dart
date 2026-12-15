@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/chess_engine.dart' as engine;
-import 'piece_widget.dart';
+import 'active_pieces.dart';
 
 /// Bir tarafın aldığı taşları ve materyal farkını gösterir.
 class CapturedPieces extends StatelessWidget {
@@ -59,48 +59,53 @@ class CapturedPieces extends StatelessWidget {
     // alınan oyunlarda son taşlar ve "+5" yazısı ekranın kenarında
     // kesiliyordu. `FittedBox` yer yetmediğinde şeridin tamamını
     // küçültüp sığdırıyor; yer varsa hiçbir şey değişmiyor.
-    return SizedBox(
-      height: size + 2,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final type in const [
-              engine.PieceType.pawn,
-              engine.PieceType.knight,
-              engine.PieceType.bishop,
-              engine.PieceType.rook,
-              engine.PieceType.queen,
-            ])
-              if (captured[type] != null)
-                _stack(
-                    engine.Piece(type, opponent),
-                    captured[type]!,
-                    opponent == engine.Color.black &&
-                        Theme.of(context).brightness == Brightness.dark),
-            if (advantage > 0)
-              Padding(
-                padding: const EdgeInsets.only(left: 6),
-                child: Text(
-                  '+$advantage',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+    if (captured.isEmpty && advantage <= 0) return SizedBox(height: size + 2);
+    return ActivePieces(
+        builder: (icon) => SizedBox(
+              height: size + 2,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final type in const [
+                      engine.PieceType.pawn,
+                      engine.PieceType.knight,
+                      engine.PieceType.bishop,
+                      engine.PieceType.rook,
+                      engine.PieceType.queen,
+                    ])
+                      if (captured[type] != null)
+                        _stack(
+                            icon,
+                            engine.Piece(type, opponent),
+                            captured[type]!,
+                            opponent == engine.Color.black &&
+                                Theme.of(context).brightness ==
+                                    Brightness.dark),
+                    if (advantage > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6),
+                        child: Text(
+                          '+$advantage',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-          ],
-        ),
-      ),
-    );
+            ));
   }
 
   /// Aynı türden taşlar üst üste bindirilerek yer kazanılır.
-  Widget _stack(engine.Piece piece, int count, bool outline) {
-    final glyph = PieceWidget(piece: piece, size: size);
+  Widget _stack(PieceIcon render, engine.Piece piece, int count, bool outline) {
+    final glyph = render(piece, size);
     final icon = !outline
         ? glyph
         : Stack(

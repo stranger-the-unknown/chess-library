@@ -8,6 +8,7 @@ import 'corrupt_data.dart';
 import 'prefs_write.dart';
 
 import '../models/playlist.dart';
+import '../models/playlist_filters.dart';
 
 /// Oyun listelerini cihazda saklar.
 ///
@@ -202,6 +203,51 @@ class StorageService extends ChangeNotifier {
     // Silinen listenin işaretleri asılı kalmasın.
     await setPlaylistBlack(id, false);
     await setPlaylistPlayer(id, null);
+    await setPlaylistFilters(id, const PlaylistFilters());
+  }
+
+  static const _filterKey = 'playlists_filters_v1';
+
+  // Serialize read-modify-write across lists. A quick clear followed by
+  // back and re-open must see the clear, not the older selection.
+  Future<void>? _filterWrites;
+
+  Future<Map<String, dynamic>> _filterMap() async {
+    final raw = await AppStore.instance.getString(_filterKey);
+    if (raw == null) return {};
+    return readOrQuarantine<Map<String, dynamic>>(
+      _filterKey,
+      raw,
+      (data) => Map<String, dynamic>.from(data as Map),
+      () => {},
+    );
+  }
+
+  Future<PlaylistFilters> playlistFilters(String id) async {
+    await _filterWrites;
+    return PlaylistFilters.fromJson((await _filterMap())[id]);
+  }
+
+  Future<void> setPlaylistFilters(String id, PlaylistFilters filters) {
+    final write = (_filterWrites ?? Future<void>.value()).then((_) async {
+      final map = await _filterMap();
+      if (filters.isEmpty) {
+        if (map.remove(id) == null) return;
+      } else {
+        map[id] = filters.toJson();
+      }
+      final ok = map.isEmpty
+          ? await AppStore.instance.remove(_filterKey)
+          : await AppStore.instance.setString(_filterKey, jsonEncode(map));
+      if (!ok) throw StateError('Liste filtresi kaydedilemedi');
+    });
+    // The caller handles a failed save. Keep later writes usable.
+    final pending = write.catchError((Object _) {});
+    _filterWrites = pending;
+    pending.then((_) {
+      if (identical(_filterWrites, pending)) _filterWrites = null;
+    });
+    return write;
   }
 
   /// Siyah tarafından okunan listeler (kimlikleri).

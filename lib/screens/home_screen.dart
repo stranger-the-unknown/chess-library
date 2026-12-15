@@ -15,7 +15,7 @@ import '../services/engine/engine_service.dart';
 import '../services/settings_service.dart';
 import '../widgets/app_dialogs.dart';
 import '../widgets/app_logo.dart';
-import '../widgets/cinematic_board.dart';
+import '../widgets/engine_robot.dart';
 import 'board_editor_screen.dart';
 import 'game_screen.dart';
 import 'pgn_import_screen.dart';
@@ -159,7 +159,7 @@ class HomeScreen extends StatelessWidget {
             Positioned.fill(
                 child: IgnorePointer(
                     child: CustomPaint(
-              painter: StudioCover(scheme.primary),
+              painter: EngineRobot(scheme.primary),
             ))),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 10, 18),

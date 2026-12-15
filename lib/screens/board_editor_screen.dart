@@ -11,6 +11,7 @@ import '../models/chess_engine.dart' as engine;
 import '../services/board_image_service.dart';
 import '../services/settings_service.dart';
 import '../widgets/app_dialogs.dart';
+import '../widgets/active_pieces.dart';
 import '../widgets/piece_widget.dart';
 import '../widgets/cursors.dart';
 import '../widgets/board_background.dart';
@@ -392,7 +393,10 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
     );
   }
 
-  Widget _buildPalette(ColorScheme scheme) {
+  Widget _buildPalette(ColorScheme scheme) =>
+      ActivePieces(builder: (icon) => _palette(scheme, icon));
+
+  Widget _palette(ColorScheme scheme, PieceIcon icon) {
     const types = [
       engine.PieceType.king,
       engine.PieceType.queen,
@@ -434,7 +438,7 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
                     size: 26,
                     color: scheme.onSurfaceVariant,
                   )
-                : PieceWidget(piece: piece, size: 32),
+                : icon(piece, 32),
           ),
         ),
       );

@@ -155,9 +155,13 @@ class SculptedArmy extends CustomPainter {
     final castle = CastleMotion.resolve(game, move);
     void drawRook(CastleMotion path) {
       if (path.to == dragFrom) return;
-      draw(path.rook, path.rookPoint(origin(path.from), origin(path.to),
-          cell, motion.value, flipped), walk: path.rookTime(motion.value));
+      draw(
+          path.rook,
+          path.rookPoint(
+              origin(path.from), origin(path.to), cell, motion.value, flipped),
+          walk: path.rookTime(motion.value));
     }
+
     final t = !duel
         ? castle?.kingTime(motion.value) ?? motion.value
         : motion.value < .2
@@ -505,46 +509,35 @@ class _Sculptor {
   }
 }
 
-/// A close-up of the same set used in play.
-class StudioCover extends CustomPainter {
-  const StudioCover(this.accent);
-  final Color accent;
+/// Front view using the same models and rest poses as the board.
+class PiecePortrait extends CustomPainter {
+  const PiecePortrait(this.piece, this.soldiers, this.frames);
+
+  final engine.Piece piece;
+  final bool soldiers;
+  final ArmyFrames? frames;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * .81, size.height * .46);
-    final radius = math.min(size.width * .18, size.height * .38);
-    canvas.drawCircle(
-        center,
-        radius * 1.65,
-        Paint()
-          ..shader = ui.Gradient.radial(center, radius * 1.65,
-              [accent.withValues(alpha: .66), accent.withValues(alpha: 0)]));
-    for (final multiple in [1.0, 1.08]) {
-      canvas.drawCircle(
-          center,
-          radius * multiple,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..color = const Color(0x66F5D6A3)
-            ..strokeWidth = .8);
-    }
-    void display(engine.Piece piece, double x, double y, double scale) {
-      canvas.save();
-      canvas.translate(center.dx + radius * x, center.dy + radius * y);
-      canvas.scale(radius * scale);
-      canvas.drawOval(const Rect.fromLTRB(-.42, -.14, .47, .27),
-          Paint()..color = Colors.black38);
+    final s = size.shortestSide;
+    canvas.save();
+    canvas.translate(s * .5, s * (soldiers ? .90 : .83));
+    if (frames != null) {
+      frames!.draw(canvas, piece, 0, s * 1.05);
+    } else if (soldiers) {
+      canvas.scale(s * .004);
+      _Soldier.atRest(canvas, piece);
+    } else {
+      canvas.scale(s * .77, s * .72);
       Sculptures.paint(canvas, piece);
-      canvas.restore();
     }
-
-    display(const engine.Piece(engine.PieceType.king, engine.Color.black), .34,
-        .55, 1.45);
-    display(const engine.Piece(engine.PieceType.knight, engine.Color.white),
-        -.30, .84, 1.38);
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(StudioCover oldDelegate) => accent != oldDelegate.accent;
+  bool shouldRepaint(PiecePortrait old) =>
+      old.piece.type != piece.type ||
+      old.piece.color != piece.color ||
+      old.soldiers != soldiers ||
+      old.frames?.image != frames?.image;
 }
