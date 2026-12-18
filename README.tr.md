@@ -16,8 +16,8 @@ seçilir (küçük / orta / büyük): üçü de pencerenin verebildiği en büy�
 tahtanın oranıdır, yani seçim her ekranda gözle ayırt edilir.
 
 Android'de boyut sorulmaz, tahta sığdığının tamamı kadardır. Telefon
-dikey, tablet yatay çalışır. Kitap okurken ekranı döndürebilir veya
-okuma ayarlarından yönü seçebilirsin.
+dikey, tablet yatay çalışır. Kitap okurken ekran kendiliğinden dönmez.
+**Okuma ayarları** üzerinden her kitap için dikey veya yatay yönü seçebilirsin.
 
 Diller: Türkçe ve İngilizce. Ayarlardan değiştirilir; varsayılan sistem
 dilidir.

@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:chess_pgn_reader/services/display_orientation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:chess_pgn_reader/l10n/app_strings.dart';
@@ -111,6 +113,53 @@ void main() {
 
   const next = Key('book-next');
   const back = Key('book-return');
+  test('Fixed orientation defaults do not depend on how the device is held',
+      () {
+    for (final phone in [const Size(390, 844), const Size(844, 390)]) {
+      expect(DisplayOrientation.defaultFor(phone), ReadingRotation.portrait);
+    }
+    for (final tablet in [const Size(1280, 800), const Size(800, 1280)]) {
+      expect(DisplayOrientation.defaultFor(tablet), ReadingRotation.landscape);
+    }
+    expect(BookView.fromMap({'rotation': 'auto'}).rotation, isNull);
+  });
+
+  testWidgets(
+      'Only an explicit reader setting changes the locked phone orientation',
+      (tester) async {
+    final calls = <List<dynamic>>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemChrome.setPreferredOrientations') {
+        calls.add(call.arguments as List<dynamic>);
+      }
+      return null;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    tester.view.display.size = const Size(390, 844);
+    addTearDown(tester.view.display.resetSize);
+    await open(tester);
+    expect(calls.last, ['DeviceOrientation.portraitUp']);
+    await tap(tester, find.byTooltip(t('books.options')));
+    await tap(tester, find.text(t('books.landscape')));
+    expect(calls.last, ['DeviceOrientation.landscapeLeft']);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect((await BookStore.view(book.id)).rotation, ReadingRotation.landscape);
+    expect((await BookStore.view('other')).rotation, isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    expect(calls.last, ['DeviceOrientation.portraitUp']);
+    await tester.pumpWidget(MaterialApp(home: BookReader(book: book)));
+    await tester.pumpAndSettle();
+    expect(calls.last, ['DeviceOrientation.landscapeLeft']);
+    await tap(tester, find.byTooltip(t('books.options')));
+    await tap(tester, find.text(t('books.portrait')));
+    expect(calls.last, ['DeviceOrientation.portraitUp']);
+    expect(calls.every((c) => c.length == 1), isTrue);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets(
       'Trial history, undo, redo, alternate continuation and Android back',
       (tester) async {

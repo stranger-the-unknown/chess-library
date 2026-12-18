@@ -63,11 +63,10 @@ Future<void> showBookOptions(BuildContext context,
               group(
                   'books.rotation',
                   const {
-                    ReadingRotation.auto: 'books.auto',
                     ReadingRotation.portrait: 'books.portrait',
                     ReadingRotation.landscape: 'books.landscape'
                   },
-                  view.rotation,
+                  view.rotation ?? DisplayOrientation.standard,
                   (rotation) => onChanged(view.copyWith(rotation: rotation))),
             group(
                 'books.vertical',

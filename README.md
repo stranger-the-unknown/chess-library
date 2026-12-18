@@ -17,8 +17,8 @@ are fractions of the largest board the window can show, so the choice is
 visible on any screen.
 
 On Android no size is asked and the board fills the space it has. Phones
-run portrait and tablets run landscape. The book reader supports rotation
-and manual portrait and landscape modes.
+run portrait and tablets run landscape. The book reader keeps a fixed orientation.
+Select portrait or landscape under **Reading settings** for each book.
 
 Languages: Turkish and English. Change it in Settings; the default is
 your system language.

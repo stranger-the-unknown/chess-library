@@ -1,4 +1,3 @@
-import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -7,28 +6,40 @@ import '../models/book_view.dart';
 import '../widgets/responsive.dart';
 
 abstract final class DisplayOrientation {
-  static bool get mobile => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
-  static const _landscape = [
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight
-  ];
-  static const _portrait = [DeviceOrientation.portraitUp];
+  static bool get mobile =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  // Classify the physical display, independent of the current window rotation.
+  static ReadingRotation get standard {
+    final display =
+        WidgetsBinding.instance.platformDispatcher.views.first.display;
+    return defaultFor(display.size / display.devicePixelRatio);
+  }
+
+  static ReadingRotation defaultFor(Size size) => Layout.isTabletScreen(size)
+      ? ReadingRotation.landscape
+      : ReadingRotation.portrait;
 
   static Future<void> restore() async {
     if (!mobile) return;
-    final display =
-        WidgetsBinding.instance.platformDispatcher.views.first.display;
-    final logical = display.size / display.devicePixelRatio;
     await SystemChrome.setPreferredOrientations(
-        Layout.isTabletScreen(logical) ? _landscape : _portrait);
+        standard == ReadingRotation.landscape
+            ? const [
+                DeviceOrientation.landscapeLeft,
+                DeviceOrientation.landscapeRight
+              ]
+            : const [DeviceOrientation.portraitUp]);
   }
 
-  static Future<void> reading(ReadingRotation mode) async {
+  // While reading, request a single fixed orientation. Never subscribe the
+  // page to the accelerometer, even if system auto-rotate is enabled.
+  static Future<void> reading(ReadingRotation? mode) async {
     if (!mobile) return;
-    await SystemChrome.setPreferredOrientations(switch (mode) {
-      ReadingRotation.auto => DeviceOrientation.values,
-      ReadingRotation.portrait => _portrait,
-      ReadingRotation.landscape => _landscape,
+    await SystemChrome.setPreferredOrientations(switch (mode ?? standard) {
+      ReadingRotation.portrait => const [DeviceOrientation.portraitUp],
+      ReadingRotation.landscape => const [DeviceOrientation.landscapeLeft],
     });
   }
 }
