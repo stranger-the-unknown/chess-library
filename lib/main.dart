@@ -308,8 +308,8 @@ class _ChessAppState extends State<ChessApp> {
           theme: AppTheme.withTone(look, Brightness.light, tone),
           darkTheme: AppTheme.withTone(look, Brightness.dark, tone),
           themeMode: mode,
-          // Son açık sekmede açılıyor (10.14.0); geri tuşu yine önce
-          // Oyna'ya dönüyor.
+          // Yeni oturum Oyna sekmesinde başlar. Arka plandan dönüşte
+          // mevcut HomeShell durumu korunur.
           home: const HomeShell(),
       // Masaüstünde bütün yazılar aynı oranda büyüyor, Linux'ta ayrıca
       // bütün arayüz sistemin ölçeği kadar; telefon ve tablet olduğu

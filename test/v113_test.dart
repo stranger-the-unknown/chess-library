@@ -7,19 +7,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:chess_pgn_reader/l10n/app_strings.dart';
 import 'package:chess_pgn_reader/models/chess_engine.dart' as engine;
 import 'package:chess_pgn_reader/models/opening.dart';
+import 'package:chess_pgn_reader/models/pgn_parser.dart';
+import 'package:chess_pgn_reader/models/playlist.dart';
 import 'package:chess_pgn_reader/models/puzzle.dart';
+import 'package:chess_pgn_reader/screens/pgn_import_screen.dart';
 import 'package:chess_pgn_reader/screens/puzzles/puzzle_solve_screen.dart';
 import 'package:chess_pgn_reader/models/study_book.dart';
 import 'package:chess_pgn_reader/screens/book_reader.dart';
 import 'package:chess_pgn_reader/screens/books_screen.dart';
 import 'package:chess_pgn_reader/screens/game_screen.dart';
 import 'package:chess_pgn_reader/screens/home_screen.dart';
+import 'package:chess_pgn_reader/screens/list_game_screen.dart';
 import 'package:chess_pgn_reader/screens/openings/opening_study_screen.dart';
 import 'package:chess_pgn_reader/services/backup_service.dart';
 import 'package:chess_pgn_reader/services/book_store.dart';
 import 'package:chess_pgn_reader/services/engine/search_result.dart';
 import 'package:chess_pgn_reader/services/settings_service.dart';
 import 'package:chess_pgn_reader/widgets/chess_board_widget.dart';
+import 'package:chess_pgn_reader/widgets/move_list.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -265,4 +270,79 @@ void main() {
     expect(board(tester).game.fen, start.fen);
     await tester.pump(const Duration(seconds: 1));
   });
+
+  for (final origin in ['list', 'pgn', 'opening', 'free', 'history']) {
+    testWidgets(
+        '3D engine line from $origin restores the original position and history',
+        (tester) async {
+      SettingsService.instance.cinematic = true;
+      GameScreen.debugAnalyze = analyze;
+      if (origin == 'list') {
+        await open(
+            tester,
+            ListGameScreen(games: [
+              SavedGame(
+                  name: 'Test',
+                  uciMoves: const ['d2d4', 'd7d5'],
+                  createdAt: DateTime(2026, 12, 18))
+            ], initialIndex: 0));
+      } else if (origin == 'pgn') {
+        await open(
+            tester,
+            PgnImportScreen(
+                games: PgnParser.parseAll('1. d4 d5 *'),
+                suggestedName: 'Test'));
+        await tap(tester, find.byTooltip(t('pgn.preview')));
+      } else if (origin == 'opening') {
+        await open(
+            tester,
+            OpeningStudyScreen(
+                opening: Opening(
+                    id: 'o',
+                    eco: 'C20',
+                    family: 'Test',
+                    variation: 'Test',
+                    uciMoves: const ['d2d4'],
+                    sanMoves: const ['d4'],
+                    custom: true)));
+        await tap(tester, find.byType(PopupMenuButton<String>));
+        await tap(tester, find.text(t('common.openInAnalysis')));
+      } else {
+        await open(tester, const HomeScreen(), size: const Size(360, 740));
+        await tap(tester, find.text(t('home.freeBoard')));
+        if (origin == 'history') {
+          for (final move in ['d2d4', 'd7d5']) {
+            board(tester).onMove!(board(tester).game.moveFromUci(move)!);
+            await tester.pumpAndSettle();
+          }
+          tester.widget<MoveList>(find.byType(MoveList)).onMoveTap(0);
+          await tester.pumpAndSettle();
+          GameScreen.debugAnalyze = (fen) async => const SearchResult(
+              bestMoveUci: 'g8f6',
+              scoreCp: 25,
+              depth: 12,
+              nodes: 100,
+              pvUci: ['g8f6', 'c2c4']);
+        }
+      }
+      final fen = board(tester).game.fen;
+      await tap(tester, find.byTooltip(t('game.analysisOn')));
+      await tap(tester, find.byKey(const Key('try-engine-line')));
+      await tap(tester, find.text(t('studio.all')));
+      for (int i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 2));
+      }
+      await tester.pumpAndSettle();
+      expect(
+          board(tester).lastMove?.uci, origin == 'history' ? 'c2c4' : 'g1f3');
+      await tap(tester, find.byTooltip(t('game.backToGame')));
+      expect(board(tester).game.fen, fen);
+      if (['history', 'list', 'pgn'].contains(origin)) {
+        final list = tester.widget<MoveList>(find.byType(MoveList));
+        expect(list.moves.map((e) => e.uci), ['d2d4', 'd7d5']);
+        expect(list.currentIndex, origin == 'history' ? 0 : -1);
+      }
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
 }
