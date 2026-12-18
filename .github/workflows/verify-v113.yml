@@ -1,0 +1,125 @@
+name: Check Chess Library 11.3 and build standalone Android preview
+on:
+  push:
+    branches: [verify-v113]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+      - name: Verify and unpack engine weights for tests
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o old.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/v11.2.0/Chess.Library.11.2.0.Android.apk"
+          echo '44569c5227bfc58169bcc371df80a2cec723f3ec85d8ef1422bd35ab50e9f7d6  old.apk' | sha256sum -c
+          unzip -p old.apk 'assets/flutter_assets/assets/maia/maia3-5m.bin' > assets/maia/maia3-5m.bin
+          rm old.apk
+      - run: flutter pub get
+      - run: flutter analyze
+      - name: Flutter tests
+        if: always()
+        run: flutter test --reporter expanded
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+      - name: Isolate preview and reuse verified engine data
+        run: |
+          set -euo pipefail
+          sed -i 's/applicationId = "io.github.strangertheunknown.chesslibrary"/applicationId = "io.github.strangertheunknown.chesslibrary.previeweleventhree"/' android/app/build.gradle.kts
+          sed -i 's/android:label="Chess Library"/android:label="Chess 11.3 Test"/' android/app/src/main/AndroidManifest.xml
+          curl -fsSL --retry 3 -o old.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/v11.2.0/Chess.Library.11.2.0.Android.apk"
+          echo '44569c5227bfc58169bcc371df80a2cec723f3ec85d8ef1422bd35ab50e9f7d6  old.apk' | sha256sum -c
+          unzip -p old.apk 'assets/flutter_assets/assets/maia/maia3-5m.bin' > assets/maia/maia3-5m.bin
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          unzip -j old.apk 'lib/arm64-v8a/*stockfish*' -d android/app/src/main/jniLibs/arm64-v8a
+          rm old.apk
+      - name: Build Android preview
+        run: |
+          set -euo pipefail
+          # Use the Google-hosted mirror for Central during this CI build.
+          sed -i 's|mavenCentral()|maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }|g' android/build.gradle.kts android/settings.gradle.kts
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/central-mirror.gradle" <<'GRADLE'
+          def central = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def mirror = { repos ->
+              repos.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repo ->
+                  if (repo.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+                      repo.setUrl(central)
+                  }
+              }
+          }
+          beforeSettings { settings ->
+              mirror(settings.pluginManagement.repositories)
+              mirror(settings.dependencyResolutionManagement.repositories)
+              settings.pluginManagement.repositories {
+                  maven { url = uri(central) }
+                  google()
+                  gradlePluginPortal()
+              }
+              settings.dependencyResolutionManagement.repositories {
+                  maven { url = uri(central) }
+              }
+          }
+          beforeProject { p ->
+              mirror(p.buildscript.repositories)
+              mirror(p.repositories)
+              p.buildscript.repositories.maven { url = uri(central) }
+              if (p.rootProject.name != 'gradle' && p.rootProject.projectDir == new File(System.getenv('GITHUB_WORKSPACE'), 'android')) {
+                  p.repositories.maven { url = uri(central) }
+              }
+          }
+          GRADLE
+          flutter build apk --profile --target-platform android-arm64
+      - name: Verify separate app, audio and figures
+        run: |
+          set -euo pipefail
+          cp build/app/outputs/flutter-apk/app-profile.apk Chess.11.3.Test.apk
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/apksigner" verify Chess.11.3.Test.apk
+          "$tools/aapt" dump badging Chess.11.3.Test.apk > apk.txt
+          grep "package: name='io.github.strangertheunknown.chesslibrary.previeweleventhree'" apk.txt
+          grep "versionCode='60' versionName='11.3.0'" apk.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_STORED
+          with ZipFile("Chess.11.3.Test.apk") as apk:
+              files = list(Path("assets/sounds/wav").glob("3d-*.wav"))
+              assert len(files) == 35
+              for f in files + list(Path("assets/armies").glob("*.webp")) + list(Path("assets/books").glob("*.json")):
+                  name = "assets/flutter_assets/" + str(f)
+                  if f.suffix == '.wav':
+                      assert apk.getinfo(name).compress_type == ZIP_STORED
+                  assert apk.read(name) == f.read_bytes()
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chess.11.3.Test.arm64
+          path: Chess.11.3.Test.apk
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+
+
