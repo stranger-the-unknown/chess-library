@@ -32,7 +32,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sounds/
-    - assets/books/
     # Linux: sesleri sistemin komutu çalıyor (paplay/pw-play/aplay); MP3
     # her dağıtımda açılmıyor, aynı sesler WAV olarak.
     - assets/sounds/wav/

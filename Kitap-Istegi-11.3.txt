@@ -8,7 +8,7 @@ Bana bu hedefe yönelik özgün, Türkçe, etkileşimli bir satranç kitabı haz
 Her bölümü somut bir karar etrafında kur. Hamlelerden önce konumu tanıt. Hamleden sonra hamlenin fikrini ve rakibin planını sade bir dille anlat. Alıştırmada önce soruyu sor, cevabı sonraki açıklamaya sakla. Tek bir hedef hamle seç, başka doğru çözümler varsa bunu açıklamada belirt. Yan varyantta doğal bir alternatifin sonucunu göster. Daha önce çözülmemiş soruların yanıtını başlıkta veya ipucunda verme.
 
 Biçim kuralları
-- format tam olarak "chess-library-book/1" olmalı. Kitap için benzersiz bir id üret. İlk karakter küçük Latin harfi veya rakam olmalı. Devamında bunlara ek olarak - ve _ kullanabilirsin. En çok 80 karakter. "sample-f7" ayrılmıştır.
+- format tam olarak "chess-library-book/1" olmalı. Kitap için benzersiz bir id üret. İlk karakter küçük Latin harfi veya rakam olmalı. Devamında bunlara ek olarak - ve _ kullanabilirsin. En çok 80 karakter.
 - Kitapta title ve chapters zorunlu, author isteğe bağlı. Her bölümde title, intro ve steps bulunmalı. Standart başlangıçtan başlıyorsa fen alanını ekleme. Özel konumda altı alanı da içeren geçerli FEN kullan. Siyah taraftan bakmak için flipped değerini true yap. Sırayı FEN belirler.
 - Her adım tek bir yarım hamledir. move alanında küçük harfli UCI kullan (e2e4, e1g1, a7a8q). text hamle sonrasında gösterilir. Hamle bir soruysa question ve isteğe bağlı hint hamleden önce gösterilir. Boş metin kullanma.
 - Bir adıma isteğe bağlı tek bir variation ekleyebilirsin. Bu nesnede title, intro, steps bulunur. Yan kol, bağlandığı adım oynanmadan ÖNCE başlar. Ana hamlenin yerine aynı tarafın alternatif hamlesiyle başla. Yan kol içinde fen veya başka variation kullanma.

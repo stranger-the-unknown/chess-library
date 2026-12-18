@@ -117,14 +117,18 @@ PNG.
 
 ## Interactive books
 
-Open **Play → Interactive books** and choose the sample. Tap a move to
+**Play → Interactive books** starts with an empty library. Choose **Import file**
+for a Chess Library JSON or TXT file, or use **Paste JSON**. You can download
+and import the [optional example](examples/books/f7_en.json) separately.
+To remove a book, tap its trash icon and confirm. This deletes the selected
+book and its reading position from the library and keeps the original file.
+
+Tap a move to
 synchronize the board and commentary. Answer questions on the board, ask for
 a hint or reveal the move. Returning from a variation restores the main line.
 Full backups include imported books and reading positions.
 
-Choose **Import file** for JSON or TXT, or use **Paste JSON**.
-Follow the [sample book](assets/books/f7_en.json) with a unique lowercase
-ID other than `sample-f7`. Each step contains a UCI move and its explanation.
+Give each book a unique lowercase ID. Each step contains a UCI move and its explanation.
 Questions precede the move. A variation begins immediately before the move
 it replaces. The reader validates moves. Use analysis to check the commentary.
 

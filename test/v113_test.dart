@@ -7,23 +7,28 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:chess_pgn_reader/l10n/app_strings.dart';
 import 'package:chess_pgn_reader/models/chess_engine.dart' as engine;
 import 'package:chess_pgn_reader/models/opening.dart';
+import 'package:chess_pgn_reader/models/pgn_parser.dart';
+import 'package:chess_pgn_reader/models/playlist.dart';
 import 'package:chess_pgn_reader/models/puzzle.dart';
+import 'package:chess_pgn_reader/screens/pgn_import_screen.dart';
 import 'package:chess_pgn_reader/screens/puzzles/puzzle_solve_screen.dart';
 import 'package:chess_pgn_reader/models/study_book.dart';
 import 'package:chess_pgn_reader/screens/book_reader.dart';
 import 'package:chess_pgn_reader/screens/books_screen.dart';
 import 'package:chess_pgn_reader/screens/game_screen.dart';
 import 'package:chess_pgn_reader/screens/home_screen.dart';
+import 'package:chess_pgn_reader/screens/list_game_screen.dart';
 import 'package:chess_pgn_reader/screens/openings/opening_study_screen.dart';
 import 'package:chess_pgn_reader/services/backup_service.dart';
 import 'package:chess_pgn_reader/services/book_store.dart';
 import 'package:chess_pgn_reader/services/engine/search_result.dart';
 import 'package:chess_pgn_reader/services/settings_service.dart';
 import 'package:chess_pgn_reader/widgets/chess_board_widget.dart';
+import 'package:chess_pgn_reader/widgets/move_list.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final raw = File('assets/books/f7_tr.json').readAsStringSync();
+  final raw = File('examples/books/f7_tr.json').readAsStringSync();
   final example = StudyBook.parse(raw);
   setUp(() async {
     SharedPreferences.setMockInitialValues({
@@ -42,7 +47,7 @@ void main() {
   test('Both book editions, side line, FEN and invalid AI moves', () {
     for (final lang in ['tr', 'en']) {
       final book = StudyBook.parse(
-          File('assets/books/f7_$lang.json').readAsStringSync());
+          File('examples/books/f7_$lang.json').readAsStringSync());
       final line = book.chapters.first;
       expect(line.steps[2].variation!.fen, line.position(2));
       expect(line.steps[2].variation!.steps.first.san, 'Nf3');
@@ -62,7 +67,7 @@ void main() {
         throwsFormatException);
   });
   test('Saved books, ordered progress, backup and deletion', () async {
-    final data = raw.replaceAll(BookStore.demoId, 'f7-edition');
+    final data = raw.replaceAll(example.id, 'f7-edition');
     final book = StudyBook.parse(data);
     await BookStore.save(book, data);
     await Future.wait(
@@ -136,11 +141,12 @@ void main() {
         depth: 9,
         pvUci: ['e7e5', 'g1f3']);
     await open(tester, const BooksScreen(), size: const Size(900, 500));
+    expect(find.text(t('books.empty')), findsOneWidget);
+    expect(find.byType(ListTile), findsNothing);
     await tester.tap(find.text(t('books.paste')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.enterText(
-        find.byType(TextField), raw.replaceFirst('sample-f7', 'user-f7'));
+    await tester.enterText(find.byType(TextField), raw);
     await tester.tap(find.text(t('common.ok')));
     await tester.pumpAndSettle();
     await tap(tester, find.byKey(next));
@@ -157,9 +163,54 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text(example.title), findsNWidgets(2));
+    expect(find.text(t('books.empty')), findsNothing);
+    expect(find.text(example.title), findsOneWidget);
     await tap(tester, find.text(example.title).first);
     expect(board(tester).game.fen, fen);
+  });
+  testWidgets('Cancel, delete one book, reopen and remove the last book',
+      (tester) async {
+    final otherRaw = File('examples/books/f7_en.json').readAsStringSync();
+    final other = StudyBook.parse(otherRaw);
+    await BookStore.save(example, raw);
+    await BookStore.save(other, otherRaw);
+    await BookStore.mark(example.id, 1, 1);
+    await BookStore.mark(other.id, 2, 1);
+    await open(tester, const BooksScreen());
+
+    Future<void> remove(StudyBook book, {bool cancel = false}) async {
+      await tap(tester, find.byKey(ValueKey('delete-book-${book.id}')));
+      expect(
+          find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.textContaining(book.title)),
+          findsOneWidget);
+      await tap(
+          tester,
+          cancel
+              ? find.text(t('common.giveUp'))
+              : find.widgetWithText(ElevatedButton, t('common.delete')));
+    }
+
+    await remove(example, cancel: true);
+    expect(await BookStore.location(example), (1, 1));
+    expect(find.text(example.title), findsOneWidget);
+    await remove(example);
+    expect(find.text(example.title), findsNothing);
+    expect(await BookStore.location(example), (0, 0));
+    expect(await BookStore.location(other), (2, 1));
+    expect((await BookStore.catalog()).keys, [other.id]);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(const MaterialApp(home: BooksScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text(other.title), findsOneWidget);
+    expect(find.text(example.title), findsNothing);
+    await remove(other);
+    expect(find.text(t('books.empty')), findsOneWidget);
+    expect(await BookStore.catalog(), isEmpty);
+    expect(await BookStore.location(other), (0, 0));
+    expect(find.text(t('books.file')), findsOneWidget);
+    expect(find.text(t('books.paste')), findsOneWidget);
   });
   const moves = ['e2e4', 'e7e5', 'g1f3'];
   Future<SearchResult> analyze(String fen) async => const SearchResult(
@@ -265,4 +316,79 @@ void main() {
     expect(board(tester).game.fen, start.fen);
     await tester.pump(const Duration(seconds: 1));
   });
+
+  for (final origin in ['list', 'pgn', 'opening', 'free', 'history']) {
+    testWidgets(
+        '3D engine line from $origin restores the original position and history',
+        (tester) async {
+      SettingsService.instance.cinematic = true;
+      GameScreen.debugAnalyze = analyze;
+      if (origin == 'list') {
+        await open(
+            tester,
+            ListGameScreen(games: [
+              SavedGame(
+                  name: 'Test',
+                  uciMoves: const ['d2d4', 'd7d5'],
+                  createdAt: DateTime(2026, 12, 18))
+            ], initialIndex: 0));
+      } else if (origin == 'pgn') {
+        await open(
+            tester,
+            PgnImportScreen(
+                games: PgnParser.parseAll('1. d4 d5 *'),
+                suggestedName: 'Test'));
+        await tap(tester, find.byTooltip(t('pgn.preview')));
+      } else if (origin == 'opening') {
+        await open(
+            tester,
+            OpeningStudyScreen(
+                opening: Opening(
+                    id: 'o',
+                    eco: 'C20',
+                    family: 'Test',
+                    variation: 'Test',
+                    uciMoves: const ['d2d4'],
+                    sanMoves: const ['d4'],
+                    custom: true)));
+        await tap(tester, find.byType(PopupMenuButton<String>));
+        await tap(tester, find.text(t('common.openInAnalysis')));
+      } else {
+        await open(tester, const HomeScreen(), size: const Size(360, 740));
+        await tap(tester, find.text(t('home.freeBoard')));
+        if (origin == 'history') {
+          for (final move in ['d2d4', 'd7d5']) {
+            board(tester).onMove!(board(tester).game.moveFromUci(move)!);
+            await tester.pumpAndSettle();
+          }
+          tester.widget<MoveList>(find.byType(MoveList)).onMoveTap(0);
+          await tester.pumpAndSettle();
+          GameScreen.debugAnalyze = (fen) async => const SearchResult(
+              bestMoveUci: 'g8f6',
+              scoreCp: 25,
+              depth: 12,
+              nodes: 100,
+              pvUci: ['g8f6', 'c2c4']);
+        }
+      }
+      final fen = board(tester).game.fen;
+      await tap(tester, find.byTooltip(t('game.analysisOn')));
+      await tap(tester, find.byKey(const Key('try-engine-line')));
+      await tap(tester, find.text(t('studio.all')));
+      for (int i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 2));
+      }
+      await tester.pumpAndSettle();
+      expect(
+          board(tester).lastMove?.uci, origin == 'history' ? 'c2c4' : 'g1f3');
+      await tap(tester, find.byTooltip(t('game.backToGame')));
+      expect(board(tester).game.fen, fen);
+      if (['history', 'list', 'pgn'].contains(origin)) {
+        final list = tester.widget<MoveList>(find.byType(MoveList));
+        expect(list.moves.map((e) => e.uci), ['d2d4', 'd7d5']);
+        expect(list.currentIndex, origin == 'history' ? 0 : -1);
+      }
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
 }
