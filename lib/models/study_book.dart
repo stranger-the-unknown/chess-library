@@ -14,11 +14,17 @@ class BookParagraph extends BookBlock {
 /// A chapter (or a side line) starts at [fen]. Each step stores its verified
 /// position, so jumping to a diagram never needs to replay a whole game.
 class BookLine extends BookBlock {
-  const BookLine(this.title, this.intro, this.fen, this.steps, this.flipped);
+  const BookLine(this.title, this.intro, this.fen, this.steps, this.flipped,
+      {this.white, this.black});
 
   final String title, fen;
   final List<BookBlock> intro;
   final bool flipped;
+  // A chapter represents one game. Its examples share these players.
+  final String? white, black;
+  String? get pairing => white == null && black == null
+      ? null
+      : "${white ?? '?'} – ${black ?? '?'}";
   final List<BookStep> steps;
 
   String position(int ply) => ply == 0 ? fen : steps[ply - 1].fen;
@@ -173,6 +179,13 @@ class _BookParser {
     if (value.containsKey('flipped') && value['flipped'] is! bool) {
       throw FormatException('$path.flipped');
     }
-    return BookLine(title, intro, fen, result, value['flipped'] == true);
+    String? player(String key) {
+      if (from != null || value[key] == null) return null;
+      final name = _field(value, key, path, 160);
+      return name == '?' || name == '-' ? null : name;
+    }
+
+    return BookLine(title, intro, fen, result, value['flipped'] == true,
+        white: player('white'), black: player('black'));
   }
 }

@@ -24,13 +24,13 @@ class BookReader extends StatefulWidget {
       required this.book,
       this.initial = (0, 0),
       this.variation,
-      this.inheritedFlip,
+      this.reversed = false,
       this.sharedView,
       this.initialView});
   final StudyBook book;
   final (int, int) initial;
   final BookLine? variation;
-  final bool? inheritedFlip;
+  final bool reversed;
   final ValueNotifier<BookView>? sharedView;
   final BookView? initialView;
 
@@ -45,11 +45,31 @@ class _BookReaderState extends State<BookReader> {
   BookLine get _line => widget.variation ?? widget.book.chapters[_chapter];
   late final _prefs = widget.sharedView ??
       ValueNotifier(widget.initialView ?? const BookView());
-  bool get _flipped => switch (_prefs.value.side) {
-        ReadingSide.white => false,
-        ReadingSide.black => true,
-        ReadingSide.author => widget.inheritedFlip ?? _line.flipped,
-      };
+  BookLine get _mainLine => widget.book.chapters[_chapter];
+  late bool _reversed = widget.reversed;
+  bool get _flipped => _prefs.value.flippedFor(_mainLine) != _reversed;
+
+  void _flip() {
+    final view = _prefs.value;
+    if (view.player.isNotEmpty) {
+      // Inspect the other side for this game without losing the player.
+      setState(() => _reversed = !_reversed);
+    } else {
+      _changeView(view.copyWith(
+          side: _flipped ? ReadingSide.white : ReadingSide.black));
+    }
+  }
+
+  late BookView _previousView;
+  void _perspectiveChanged() {
+    final view = _prefs.value;
+    if (view.side != _previousView.side ||
+        view.player != _previousView.player) {
+      _reversed = false;
+    }
+    _previousView = view;
+  }
+
   final List<MoveEntry> _history = [];
   int _cursor = 0;
   bool _trial = false, _engine = false;
@@ -70,6 +90,8 @@ class _BookReaderState extends State<BookReader> {
   @override
   void initState() {
     super.initState();
+    _previousView = _prefs.value;
+    _prefs.addListener(_perspectiveChanged);
     if (!_branch) {
       DisplayOrientation.reading(_prefs.value.rotation);
       if (widget.initialView == null) _loadView();
@@ -114,6 +136,7 @@ class _BookReaderState extends State<BookReader> {
   void dispose() {
     _timer?.cancel();
     _trialScroll.dispose();
+    _prefs.removeListener(_perspectiveChanged);
     if (!_branch) {
       _prefs.dispose();
       DisplayOrientation.restore();
@@ -138,6 +161,7 @@ class _BookReaderState extends State<BookReader> {
     setState(() {
       if (chapter != null) {
         _chapter = chapter;
+        _reversed = false;
       }
       _ply = ply;
       _game = engine.ChessGame.fromFen(_line.position(ply));
@@ -281,6 +305,9 @@ class _BookReaderState extends State<BookReader> {
                       selected: i - 1 == _chapter,
                       leading: Text('$i'),
                       title: Text(widget.book.chapters[i - 1].title),
+                      subtitle: widget.book.chapters[i - 1].pairing == null
+                          ? null
+                          : Text(widget.book.chapters[i - 1].pairing!),
                       onTap: () => Navigator.pop(context, i - 1)),
             )));
     if (mounted && index != null) _go(0, chapter: index);
@@ -399,6 +426,14 @@ class _BookReaderState extends State<BookReader> {
                     Text(_line.title,
                         style: theme.textTheme.titleLarge
                             ?.copyWith(fontWeight: FontWeight.w700)),
+                    if (!_branch &&
+                        _mainLine.pairing != null &&
+                        _line.title != _mainLine.pairing)
+                      Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(_mainLine.pairing!,
+                              style: theme.textTheme.bodyMedium
+                                  ?.copyWith(color: colors.onSurfaceVariant))),
                     if (_trial && _cursor == 0)
                       Padding(
                           padding: const EdgeInsets.only(top: 8),
@@ -481,7 +516,7 @@ class _BookReaderState extends State<BookReader> {
                 variation: line,
                 initial: (_chapter, ply),
                 sharedView: _prefs,
-                inheritedFlip: widget.inheritedFlip ?? _line.flipped)));
+                reversed: _reversed)));
     if (mounted && resumeEngine) setState(() => _engine = true);
   }
 
@@ -637,10 +672,7 @@ class _BookReaderState extends State<BookReader> {
                         icon: const Icon(Icons.format_list_numbered_rounded)),
                   IconButton(
                       tooltip: t('common.flipBoard'),
-                      onPressed: () => _changeView(view.copyWith(
-                          side: _flipped
-                              ? ReadingSide.white
-                              : ReadingSide.black)),
+                      onPressed: _flip,
                       icon: const Icon(Icons.swap_vert_rounded)),
                   IconButton(
                       tooltip: t('common.openInAnalysis'),
@@ -650,7 +682,8 @@ class _BookReaderState extends State<BookReader> {
                       tooltip: t('books.options'),
                       onPressed: () {
                         if (_playing) setState(_stopPlayback);
-                        showBookOptions(context, _prefs, _changeView);
+                        showBookOptions(context, _prefs, _changeView,
+                            widget.book, _mainLine);
                       },
                       icon: const Icon(Icons.tune_rounded)),
                 ]),

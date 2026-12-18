@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import 'package:chess_pgn_reader/screens/book_evaluation.dart';
 import 'package:chess_pgn_reader/screens/book_reader.dart';
 import 'package:chess_pgn_reader/services/backup_service.dart';
 import 'package:chess_pgn_reader/services/book_store.dart';
+import 'package:chess_pgn_reader/services/app_store.dart';
 import 'package:chess_pgn_reader/services/engine/search_result.dart';
 import 'package:chess_pgn_reader/services/settings_service.dart';
 import 'package:chess_pgn_reader/widgets/chess_board_widget.dart';
@@ -113,6 +115,120 @@ void main() {
 
   const next = Key('book-next');
   const back = Key('book-return');
+  final named = StudyBook.parse(data
+      .replaceFirst('"title":"Centre"',
+          '"title":"Centre","white":"Ada Şahin","black":"Mina"')
+      .replaceFirst('"title":"Next"',
+          '"title":"Next","white":"Deniz","black":"Şahin, Ada"'));
+  test(
+      'Player matches are color-aware, tolerate surname order and fall back to the book',
+      () {
+    const follow = BookView(player: 'sahin ada', side: ReadingSide.black);
+    expect(follow.flippedFor(named.chapters.first), isFalse);
+    expect(follow.flippedFor(named.chapters.last), isTrue);
+    expect(follow.matchedSide(book.chapters.first), isNull);
+    expect(follow.flippedFor(book.chapters.first), isTrue);
+    final tie = StudyBook.parse(data.replaceFirst('"title":"Next"',
+        '"title":"Next","white":"Şahin, Ada","black":"Ada Şahin"'));
+    expect(follow.matchedSide(tie.chapters.last), isNull);
+    expect(follow.flippedFor(tie.chapters.last), isTrue);
+    expect(
+        const BookView(side: ReadingSide.author)
+            .flippedFor(named.chapters.last),
+        isTrue);
+    expect(
+        () => StudyBook.parse(data.replaceFirst(
+            '"title":"Centre"', '"title":"Centre","white":3')),
+        throwsFormatException);
+  });
+
+  test(
+      'Legacy layouts are shared but perspectives remain separate after backup and deletion',
+      () async {
+    final snapshotDirectory = BackupService.snapshotDirectory;
+    final dir = await Directory.systemTemp.createTemp('chess-book-test-');
+    BackupService.snapshotDirectory = () async => dir;
+    addTearDown(() async {
+      BackupService.snapshotDirectory = snapshotDirectory;
+      await dir.delete(recursive: true);
+    });
+    await AppStore.instance.setString(
+        BookStore.views,
+        jsonEncode({
+          'first': {'side': 'black', 'rotation': 'portrait', 'font': 16},
+          'other': {
+            'side': 'white',
+            'right': true,
+            'font': 20,
+            'rotation': 'landscape'
+          }
+        }));
+    final first = await BookStore.view('first');
+    expect(first.side, ReadingSide.black);
+    expect(first.font, 20);
+    expect(first.right, isTrue);
+    await BookStore.setView(
+        'first', first.copyWith(player: 'Ada', bottom: true));
+    final other = await BookStore.view('other');
+    expect(other.player, isEmpty);
+    expect(other.side, ReadingSide.white);
+    expect(other.bottom, isTrue);
+    await BookStore.setView('other', other.copyWith(font: 24));
+    expect((await BookStore.view('first')).player, 'Ada');
+    expect((await BookStore.view('first')).font, 24);
+    final snapshot = await BackupService.instance.exportAll();
+    await BookStore.remove('first');
+    await BookStore.remove('other');
+    expect((await BookStore.view('first')).font, 24);
+    expect((await BookStore.view('first')).player, isEmpty);
+    final restored = await BackupService.instance.read(snapshot);
+    await BackupService.instance.apply(restored.$2);
+    expect((await BookStore.view('first')).player, 'Ada');
+    expect((await BookStore.view('other')).player, isEmpty);
+    expect((await BookStore.view('new')).font, 24);
+  });
+
+  testWidgets(
+      'Follow a player across chapters, examples and trials and reopen the book',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+        MaterialApp(home: BookReader(book: named, initial: const (0, 1))));
+    await tester.pumpAndSettle();
+    await tap(tester, find.byTooltip(t('books.options')));
+    await tap(tester, find.byKey(const Key('book-player')));
+    await tap(tester, find.widgetWithText(ActionChip, 'Ada Şahin'));
+    expect((await BookStore.view(named.id)).player, 'Ada Şahin');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(board(tester).flipped, isFalse);
+    await tap(tester, find.text('1. d4'));
+    expect(board(tester).flipped, isFalse);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(next));
+    await tap(tester, find.byKey(next));
+    expect(board(tester).flipped, isTrue);
+    await move(tester, 'd2d4');
+    expect(board(tester).flipped, isTrue);
+    await tap(tester, find.byKey(back));
+    await tap(tester, find.byTooltip(t('common.flipBoard')));
+    expect(board(tester).flipped, isFalse);
+    expect((await BookStore.view(named.id)).player, 'Ada Şahin');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(
+        MaterialApp(home: BookReader(book: named, initial: const (1, 0))));
+    await tester.pumpAndSettle();
+    expect(board(tester).flipped, isTrue);
+    await tap(tester, find.byTooltip(t('books.options')));
+    await tap(tester, find.byTooltip(t('lists.playerSideRemove')));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(board(tester).flipped, isFalse);
+    expect((await BookStore.view(named.id)).player, isEmpty);
+  });
   test('Fixed orientation defaults do not depend on how the device is held',
       () {
     for (final phone in [const Size(390, 844), const Size(844, 390)]) {
@@ -147,7 +263,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect((await BookStore.view(book.id)).rotation, ReadingRotation.landscape);
-    expect((await BookStore.view('other')).rotation, isNull);
+    expect((await BookStore.view('other')).rotation, ReadingRotation.landscape);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
     expect(calls.last, ['DeviceOrientation.portraitUp']);
@@ -214,7 +330,7 @@ void main() {
     expect(board(tester).game.fen, book.chapters.first.position(1));
   });
   testWidgets(
-      'Four placements, rotation during trial, per-book view, backup and deletion',
+      'Four placements, rotation during trial, shared layout, backup and deletion',
       (tester) async {
     await open(tester);
     final marker = find.text('Centre');
@@ -249,10 +365,15 @@ void main() {
     expect(x(), greaterThan(0));
     expect(board(tester).flipped, isTrue);
     expect((await BookStore.view(book.id)).font, 18);
-    expect((await BookStore.view('other')).side, ReadingSide.white);
+    final other = await BookStore.view('other');
+    expect(other.side, ReadingSide.white);
+    expect(other.bottom, isTrue);
+    expect(other.right, isTrue);
+    expect(other.font, 18);
     expect(await BackupService.instance.exportAll(), contains(BookStore.views));
     await BookStore.remove(book.id);
     expect((await BookStore.view(book.id)).side, ReadingSide.white);
+    expect((await BookStore.view(book.id)).font, 18);
   });
   testWidgets(
       'Engine line in trial stays on the page and does not answer the quiz',
