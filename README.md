@@ -17,8 +17,8 @@ are fractions of the largest board the window can show, so the choice is
 visible on any screen.
 
 On Android no size is asked and the board fills the space it has. Phones
-run portrait and tablets run landscape. The book reader supports rotation
-and manual portrait and landscape modes.
+run portrait and tablets run landscape. The book reader keeps a fixed orientation.
+Select portrait or landscape under **Reading settings** for all books.
 
 Languages: Turkish and English. Change it in Settings; the default is
 your system language.
@@ -131,10 +131,19 @@ that position. Back returns through nested lines one level at a time.
   The quiz icon jumps to the question. Undo or redo trial moves, turn on
   analysis with the chip icon and tap the engine line to try it.
   **Back to book** restores the original position and reading progress.
-- **Reading settings** saves board placement for portrait and landscape,
-  font size, screen orientation and perspective per book. White is the
-  default. Choose Black for the whole book, or By chapter to follow the author’s orientation.
+- **Reading settings** shares font size, screen orientation and board placement
+  (top or bottom in portrait, left or right in landscape) across all books.
+- Each book remembers its own perspective. White is the default. Choose Black
+  or By chapter to use the author’s suggested orientation.
+- **Read from a player’s side** accepts a suggestion or part of a name.
+  The selected player’s pieces appear at the bottom throughout that game.
+  If both sides or neither match, the book’s base perspective applies.
+  The flip button temporarily reverses the current view while following a player.
   Full backups include books, reading positions and settings.
+
+For player studies, use one chapter per game and supply `white` and `black`
+player names at chapter level. Examples inherit their main game's players.
+Older books without player metadata still open normally.
 
 Give each book a unique lowercase ID. Each step contains a UCI move and its
 explanation. Questions precede the move. Both `text` and `intro` accept a

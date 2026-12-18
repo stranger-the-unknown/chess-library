@@ -182,14 +182,17 @@ bool playerNameMatches(String? value, String query) {
 /// gözünden: "fischer" yazılan listede Fischer'in olduğu taraf aşağıda.
 /// Oyuncu o oyunda yoksa (ya da ad iki tarafa da uyuyorsa) listenin kendi
 /// yönü geçerli: [blackSide] ("Siyah tarafından oku").
-bool listGameFlipped(SavedGame game, {required bool blackSide, String? player}) {
+bool listGameFlipped(SavedGame game, {required bool blackSide, String? player}) =>
+    playerPerspective(white:game.resolvedWhite,black:game.resolvedBlack,
+        player:player) ?? blackSide;
+
+/// True for a unique Black match, false for White, null if ambiguous or absent.
+bool? playerPerspective({String? white, String? black, String? player}) {
   final query = player?.trim() ?? '';
   if (query.isNotEmpty) {
-    final white = game.resolvedWhite;
-    final black = game.resolvedBlack;
     final asWhite = white != null && playerNameMatches(white, query);
     final asBlack = black != null && playerNameMatches(black, query);
     if (asWhite != asBlack) return asBlack;
   }
-  return blackSide;
+  return null;
 }

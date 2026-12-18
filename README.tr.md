@@ -16,8 +16,8 @@ seçilir (küçük / orta / büyük): üçü de pencerenin verebildiği en büy�
 tahtanın oranıdır, yani seçim her ekranda gözle ayırt edilir.
 
 Android'de boyut sorulmaz, tahta sığdığının tamamı kadardır. Telefon
-dikey, tablet yatay çalışır. Kitap okurken ekranı döndürebilir veya
-okuma ayarlarından yönü seçebilirsin.
+dikey, tablet yatay çalışır. Kitap okurken ekran kendiliğinden dönmez.
+**Okuma ayarları** üzerinden tüm kitaplar için dikey veya yatay yönü seçebilirsin.
 
 Diller: Türkçe ve İngilizce. Ayarlardan değiştirilir; varsayılan sistem
 dilidir.
@@ -128,10 +128,20 @@ geri tuşuyla birer adım çıkarak okuduğun paragrafa dönebilirsin.
 - Geri ve ileri oklarıyla denemede gez, işlemci simgesiyle motoru aç.
   Motor satırından istediğin hamleye kadar oynat. **Kitaba dön** veya
   geri tuşu asıl konumu getirir. Denemeler kitapta ilerleme sayılmaz.
-- **Okuma ayarları** ile dikeyde üst veya alt, yatayda sol veya sağ konumu
-  seç. Yazı boyutu, ekran yönü ve taşların bakış açısı kitaba özgüdür.
-  Varsayılan beyazdır. **Bölüme göre** seçeneği yazarın önerisini uygular.
-  Tam yedekleme kitapları, okuma konumlarını ve bu ayarları içerir.
+- **Okuma ayarları** bölümünde yazı boyutu, ekran yönü ve tahta konumu
+  (dikeyde üst veya alt, yatayda sol veya sağ) tüm kitaplar için ortaktır.
+- Tahta yönü her kitap için ayrı kaydedilir. Varsayılan beyazdır.
+  **Bölüme göre** seçeneği yazarın önerisini uygular.
+- **Oyuncunun gözünden oku** ile bir ad seç veya adın bir kısmını yaz.
+  Her oyunda oyuncunun taşları altta görünür. Eşleşme yoksa veya ad iki
+  tarafa da uyuyorsa kitabın temel yönü geçerlidir. Oyuncu seçiliyken
+  çevirme düğmesi yalnızca o anki görünümü geçici olarak değiştirir.
+  Tam yedekleme kitapları, okuma konumlarını ve ayarları içerir.
+
+Oyuncu odaklı kitaplarda her oyunu ayrı bir bölüm olarak yaz. Bölümün
+`white` ve `black` alanlarına oyuncu adlarını ekle. Aynı oyunun
+yan varyantları da bu renkleri kullanır. Oyuncu bilgisi olmayan eski
+kitaplar da açılır.
 
 Kendi kitabını üretmek için [örnek isteği](Kitap-Istegi-11.3.txt) düzenle.
 Her kitap için benzersiz bir kimlik kullan. Uygulama hamlelerin geçerliliğini

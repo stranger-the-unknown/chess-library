@@ -7,14 +7,18 @@ import '../l10n/app_strings.dart';
 /// Döndürdüğü: yazılan ad, kaldırılırsa boş metin, vazgeçilirse null.
 /// Ortak ad penceresi (`AppDialogs.prompt`) boş metni kabul etmediği için
 /// ayrı: ad varken "Kaldır" düğmesi de var.
-Future<String?> askPlayerSide(BuildContext context, {String? current}) =>
+Future<String?> askPlayerSide(BuildContext context,
+        {String? current, List<String> suggestions = const []}) =>
     showDialog<String>(
       context: context,
-      builder: (_) => _PlayerSideDialog(current: current),
+      builder: (_) =>
+          _PlayerSideDialog(current: current, suggestions: suggestions),
     );
 
 class _PlayerSideDialog extends StatefulWidget {
-  const _PlayerSideDialog({this.current});
+  const _PlayerSideDialog({this.current, required this.suggestions});
+
+  final List<String> suggestions;
 
   final String? current;
 
@@ -39,19 +43,37 @@ class _PlayerSideDialogState extends State<_PlayerSideDialog> {
   @override
   Widget build(BuildContext context) {
     final hasCurrent = (widget.current ?? '').isNotEmpty;
+    final input = TextField(
+      controller: _name,
+      autofocus: widget.suggestions.isEmpty,
+      textCapitalization: TextCapitalization.words,
+      onSubmitted: (_) => _save(),
+      decoration: InputDecoration(
+        labelText: t('lists.playerName'),
+        helperText: t('lists.playerSideHelp'),
+        helperMaxLines: 3,
+      ),
+    );
     return AlertDialog(
       title: Text(t('lists.playerSide')),
-      content: TextField(
-        controller: _name,
-        autofocus: true,
-        textCapitalization: TextCapitalization.words,
-        onSubmitted: (_) => _save(),
-        decoration: InputDecoration(
-          labelText: t('lists.playerName'),
-          helperText: t('lists.playerSideHelp'),
-          helperMaxLines: 3,
-        ),
-      ),
+      scrollable: widget.suggestions.isNotEmpty,
+      content: widget.suggestions.isEmpty
+          ? input
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                  input,
+                  Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Wrap(spacing: 6, children: [
+                        for (final name in widget.suggestions)
+                          ActionChip(
+                              label:
+                                  Text(name, overflow: TextOverflow.ellipsis),
+                              onPressed: () => Navigator.pop(context, name)),
+                      ])),
+                ]),
       actions: [
         if (hasCurrent)
           TextButton(

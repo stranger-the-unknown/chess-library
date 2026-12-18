@@ -10,6 +10,7 @@ Her bölümü somut bir karar etrafında kur. Hamlelerden önce konumu tanıt. H
 Biçim kuralları
 - format tam olarak "chess-library-book/1" olmalı. Kitap için benzersiz bir id üret. İlk karakter küçük Latin harfi veya rakam olmalı. Devamında bunlara ek olarak - ve _ kullanabilirsin. En çok 80 karakter.
 - Kitapta title ve chapters zorunlu, author isteğe bağlı. Her bölümde title, intro ve steps bulunmalı. Standart başlangıçtan başlıyorsa fen alanını ekleme. Özel konumda altı alanı da içeren geçerli FEN kullan. Bölümü siyah açısından incelemeyi öneriyorsan flipped değerini true yap. Okuyucunun kişisel yön seçimi önceliklidir. Sırayı FEN belirler.
+- Bir oyuncunun oyunlarını inceliyorsan her oyun için ayrı bir bölüm oluştur. Bölüm başlığının yanına aynı nesnenin içinde "white" ve "black" alanlarını ekle. Değerler sırasıyla beyaz ve siyah oyuncunun tam adı olsun. Oyuncu iki renkte de oynayabilir. Kitap boyunca aynı kişi için aynı ad yazımını kullan. Yan varyantlar ana oyunun oyuncularını devralır. Renkleri hamle sırasından veya tahta yönünden çıkarma. Gerçek oyunculara hayalî oyunlar atfetme. Oyuncuları bilinmeyen konumlarda bu iki alanı atla.
 - Her adım tek bir yarım hamledir. move alanında küçük harfli UCI kullan (e2e4, e1g1, a7a8q). text hamle sonrasında gösterilir. Hamle bir soruysa question ve isteğe bağlı hint hamleden önce gösterilir. Boş metin kullanma.
 - Metin içinde oynanabilir örnekler için text değerini bir dizi olarak yaz. Dizide açıklama metinleri ve örnek nesneleri okuma sırasında art arda yer alır. Her örnekte title, intro ve steps zorunlu. Örneğin başlığını kısa tut. Ana hat ile örnekleri karıştırma. Yan kol bitince anlatım ana konumdan sürer.
 - Bir hamle yerine başka bir hamleyi incelemek için örneğe "from":"before" yaz. Örnek, açıklanan hamleden ÖNCE aynı tarafın alternatif hamlesiyle başlar. O hamle oynandıktan sonraki olası bir cevabı incelemek için "from":"after" yaz. Örnek, hamleden SONRA rakibin cevabıyla başlar. Yan kollarda fen kullanma. Her kolun hamlelerini kendi konumundan doğrula.
@@ -25,6 +26,8 @@ Kısa biçim örneği (yeni kitabın içeriğini yukarıdaki konuya göre yaz)
   "title": "Merkez mücadelesi",
   "chapters": [{
     "title": "İlk karar",
+    "white": "Örnek Oyuncu A",
+    "black": "Örnek Oyuncu B",
     "intro": "Siyahın d4 karesini kontrol etmek için hangi piyonları kullanabileceğine bak.",
     "steps": [
       {"move": "e2e4", "text": "Beyaz merkezde yer kazanıyor."},
