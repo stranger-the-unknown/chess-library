@@ -1,0 +1,231 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:chess_pgn_reader/l10n/app_strings.dart';
+import 'package:chess_pgn_reader/models/book_view.dart';
+import 'package:chess_pgn_reader/models/study_book.dart';
+import 'package:chess_pgn_reader/screens/book_evaluation.dart';
+import 'package:chess_pgn_reader/screens/book_reader.dart';
+import 'package:chess_pgn_reader/services/backup_service.dart';
+import 'package:chess_pgn_reader/services/book_store.dart';
+import 'package:chess_pgn_reader/services/engine/search_result.dart';
+import 'package:chess_pgn_reader/services/settings_service.dart';
+import 'package:chess_pgn_reader/widgets/chess_board_widget.dart';
+
+const data = '''
+{"format":"chess-library-book/1","id":"trial","title":"Study","chapters":[
+  {"title":"Centre","intro":"Start here.","steps":[
+    {"move":"e2e4","text":["First paragraph.",
+      {"title":"Other first move","intro":"Queen pawn.","steps":[
+        {"move":"d2d4","text":"Counterplay.","variations":[
+          {"title":"Counter","from":"after","intro":"Reply.","steps":[
+            {"move":"g8f6","text":"Control."}]}]}]},
+      "Then compare.",
+      {"title":"Reply","from":"after","intro":"English.","steps":[
+        {"move":"c7c5","text":"Counterplay."},
+        {"move":"g1f3","text":"Develop.","question":"Move?"}]}
+    ]},
+    {"move":"e7e5","question":"Your move?","hint":"Centre","text":"Good."}
+  ]},
+  {"title":"Next","intro":"Next","flipped":true,"steps":[{"move":"a2a3","text":"a3"}]}
+]}
+''';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final book = StudyBook.parse(data);
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({
+      'soundEnabled': false,
+      'soundDefaultsRestored': true,
+      'hapticsEnabled': false
+    });
+    await SettingsService.instance.load();
+    Strings.language = AppLanguage.english;
+  });
+  tearDown(() {
+    Strings.language = AppLanguage.system;
+    BookEvaluation.debugAnalyze = null;
+  });
+  test(
+      'Embedded lines anchor before or after a move and errors preserve the path',
+      () {
+    final first = book.chapters.first;
+    final notes = first.steps.first.text;
+    expect(notes.length, 4);
+    expect((notes[1] as BookLine).fen, first.fen);
+    expect((notes[3] as BookLine).fen, first.position(1));
+    final inner = (notes[1] as BookLine).steps.first.variation!;
+    expect(inner.steps.first.label, '1... Nf6');
+    expect(
+        () => StudyBook.parse(data.replaceFirst('g8f6', 'b1c3')),
+        throwsA(isA<FormatException>().having((e) => e.message, 'field',
+            contains('text[2].steps[1].variations[1].steps[1].move'))));
+    expect(() => StudyBook.parse(data.replaceFirst('"after"', '"bad"')),
+        throwsFormatException);
+    Map<String, dynamic> deep = {'move': 'e2e4', 'text': 'leaf'};
+    for (var i = 0; i < 9; i++) {
+      deep = {
+        'move': 'e2e4',
+        'text': [
+          'move',
+          {
+            'title': 'V',
+            'intro': 'V',
+            'steps': [deep]
+          }
+        ]
+      };
+    }
+    final invalid = jsonDecode(data);
+    invalid['chapters'][0]['steps'] = [deep];
+    expect(() => StudyBook.parse(jsonEncode(invalid)), throwsFormatException);
+  });
+  Future<void> open(WidgetTester t,
+      {Size size = const Size(390, 844), int ply = 0}) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = size;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+        MaterialApp(home: BookReader(book: book, initial: (0, ply))));
+    await t.pumpAndSettle();
+  }
+
+  final boardFinder = find.byType(ChessBoardWidget);
+  ChessBoardWidget board(WidgetTester t) =>
+      t.widget<ChessBoardWidget>(boardFinder);
+  Future<void> tap(WidgetTester tester, Finder f) async {
+    await tester.ensureVisible(f.first);
+    await tester.pumpAndSettle();
+    await tester.tap(f.first);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> move(WidgetTester t, String uci) async {
+    final b = board(t);
+    b.onMove!(b.game.moveFromUci(uci)!);
+    await t.pumpAndSettle();
+  }
+
+  const next = Key('book-next');
+  const back = Key('book-return');
+  testWidgets(
+      'Trial history, undo, redo, alternate continuation and Android back',
+      (tester) async {
+    await open(tester, size: const Size(320, 640));
+    final start = board(tester).game.fen;
+    await move(tester, 'd2d4');
+    await move(tester, 'd7d5');
+    await tap(tester, find.byTooltip(t('game.undoExplore')));
+    expect(board(tester).lastMove!.uci, 'd2d4');
+    await tap(tester, find.byTooltip(t('books.redo')));
+    expect(board(tester).lastMove!.uci, 'd7d5');
+    await tap(tester, find.byTooltip(t('game.undoExplore')));
+    await move(tester, 'g8f6');
+    expect(board(tester).lastMove!.uci, 'g8f6');
+    expect(find.text('d5'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(board(tester).game.fen, start);
+    expect(find.byKey(back), findsNothing);
+    expect(await BookStore.location(book), (0, 0));
+    await tap(tester, find.byKey(next));
+    await tap(tester, find.byKey(const Key('book-trial')));
+    await move(tester, 'e7e5');
+    expect(await BookStore.location(book), (0, 1));
+    await tap(tester, find.byKey(back));
+    expect(board(tester).game.fen, book.chapters.first.position(1));
+    await move(tester, 'e7e5');
+    expect(await BookStore.location(book), (0, 2));
+  });
+  testWidgets('Open a move from prose, nested trial and exact return',
+      (tester) async {
+    await open(tester, ply: 1);
+    expect(find.text('2. Nf3'), findsNothing);
+    await tap(tester, find.text('1. d4'));
+    expect(board(tester).lastMove?.uci, 'd2d4');
+    await tap(tester, find.text('1... Nf6'));
+    expect(board(tester).lastMove?.uci, 'g8f6');
+    await move(tester, 'c2c4');
+    await tap(tester, find.byKey(back));
+    expect(board(tester).lastMove?.uci, 'g8f6');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(board(tester).lastMove?.uci, 'd2d4');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(board(tester).lastMove?.uci, 'e2e4');
+    await tap(tester, find.text('1... c5'));
+    expect(board(tester).lastMove?.uci, 'c7c5');
+    expect(find.text('2. Nf3'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(board(tester).game.fen, book.chapters.first.position(1));
+  });
+  testWidgets(
+      'Four placements, rotation during trial, per-book view, backup and deletion',
+      (tester) async {
+    await open(tester);
+    final marker = find.text('Centre');
+    double y() =>
+        tester.getCenter(boardFinder).dy - tester.getCenter(marker).dy;
+    double x() =>
+        tester.getCenter(boardFinder).dx - tester.getCenter(marker).dx;
+    expect(y(), lessThan(0));
+    expect(board(tester).flipped, isFalse);
+    await tap(tester, find.byTooltip(t('books.options')));
+    await tap(tester, find.text(t('common.black')));
+    await tap(tester, find.text(t('books.bottom')));
+    await tap(tester, find.byTooltip(t('books.larger')));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(board(tester).flipped, isTrue);
+    expect(y(), greaterThan(0));
+    await move(tester, 'e2e4');
+    tester.view.physicalSize = const Size(720, 360);
+    await tester.pumpAndSettle();
+    expect(x(), lessThan(0));
+    await tap(tester, find.byTooltip(t('books.options')));
+    await tap(tester, find.text(t('books.right')));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(x(), greaterThan(0));
+    expect(board(tester).lastMove!.uci, 'e2e4');
+    await tap(tester, find.byKey(back));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(MaterialApp(home: BookReader(book: book)));
+    await tester.pumpAndSettle();
+    expect(x(), greaterThan(0));
+    expect(board(tester).flipped, isTrue);
+    expect((await BookStore.view(book.id)).font, 18);
+    expect((await BookStore.view('other')).side, ReadingSide.white);
+    expect(await BackupService.instance.exportAll(), contains(BookStore.views));
+    await BookStore.remove(book.id);
+    expect((await BookStore.view(book.id)).side, ReadingSide.white);
+  });
+  testWidgets(
+      'Engine line in trial stays on the page and does not answer the quiz',
+      (tester) async {
+    BookEvaluation.debugAnalyze = (fen) async => const SearchResult(
+        bestMoveUci: 'c7c5',
+        pvUci: ['c7c5', 'g1f3'],
+        scoreCp: 25,
+        depth: 18,
+        nodes: 100);
+    await open(tester, ply: 1);
+    await tap(tester, find.byKey(const Key('book-trial')));
+    await tap(tester, find.byTooltip(t('game.analysisOn')));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const Key('try-engine-line')));
+    await tap(tester, find.text(t('studio.all')));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(board(tester).lastMove!.uci, 'g1f3');
+    await tap(tester, find.byKey(back));
+    expect(board(tester).lastMove!.uci, 'e2e4');
+    expect(find.text('Your move?'), findsOneWidget);
+  });
+}

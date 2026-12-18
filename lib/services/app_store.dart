@@ -35,6 +35,7 @@ abstract class AppStore {
     'openings_custom_v1',
     'study_books_v1',
     'study_book_places_v1',
+    'study_book_views_v1',
     'openings_progress_v1',
     'openings_notes_v1',
     'openings_hidden_v1',

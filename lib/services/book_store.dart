@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../models/study_book.dart';
+import '../models/book_view.dart';
 import 'app_store.dart';
 
 /// Book contents and locations are separate so turning a page never
@@ -8,7 +9,16 @@ import 'app_store.dart';
 class BookStore {
   static const books = 'study_books_v1';
   static const places = 'study_book_places_v1';
+  static const views = 'study_book_views_v1';
   static Future<void>? _pending;
+
+  static Future<BookView> view(String id) async {
+    await _pending;
+    return BookView.fromMap((await _map(views))[id]);
+  }
+
+  static Future<void> setView(String id, BookView view) =>
+      _edit(views, id, view.toMap());
 
   static Future<Map<String, dynamic>> _map(String key) async {
     final raw = await AppStore.instance.getString(key);
@@ -64,6 +74,7 @@ class BookStore {
   static Future<void> remove(String id) async {
     await _edit(books, id, null);
     await _edit(places, id, null);
+    await _edit(views, id, null);
   }
 
   static Future<void> mark(String id, int chapter, int ply) =>
