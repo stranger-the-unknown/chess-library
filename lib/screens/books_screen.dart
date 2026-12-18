@@ -51,11 +51,13 @@ class _BooksScreenState extends State<BooksScreen> {
 
   Future<void> _open(StudyBook book) async {
     final place = await BookStore.location(book);
+    final view = await BookStore.view(book.id);
     if (!mounted) return;
     await Navigator.push(
         context,
         MaterialPageRoute(
-            builder: (_) => BookReader(book: book, initial: place)));
+            builder: (_) =>
+                BookReader(book: book, initial: place, initialView: view)));
   }
 
   Future<void> _import(bool paste) => _run(() async {

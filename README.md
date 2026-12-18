@@ -17,8 +17,8 @@ are fractions of the largest board the window can show, so the choice is
 visible on any screen.
 
 On Android no size is asked and the board fills the space it has. Phones
-run portrait, tablets run landscape, and the screen never rotates: on a
-tablet, landscape is the only orientation the side panel fits in.
+run portrait and tablets run landscape. The book reader supports rotation
+and manual portrait and landscape modes.
 
 Languages: Turkish and English. Change it in Settings; the default is
 your system language.
@@ -123,14 +123,26 @@ and import the [optional example](examples/books/f7_en.json) separately.
 To remove a book, tap its trash icon and confirm. This deletes the selected
 book and its reading position from the library and keeps the original file.
 
-Tap a move to
-synchronize the board and commentary. Answer questions on the board, ask for
-a hint or reveal the move. Returning from a variation restores the main line.
-Full backups include imported books and reading positions.
+Tap a move to see its position and commentary. In a paragraph, tap an
+example title to open its starting position or a move to jump directly to
+that position. Back returns through nested lines one level at a time.
 
-Give each book a unique lowercase ID. Each step contains a UCI move and its explanation.
-Questions precede the move. A variation begins immediately before the move
-it replaces. The reader validates moves. Use analysis to check the commentary.
+- Move a piece to start a trial. During questions, use **Explore** first.
+  The quiz icon jumps to the question. Undo or redo trial moves, turn on
+  analysis with the chip icon and tap the engine line to try it.
+  **Back to book** restores the original position and reading progress.
+- **Reading settings** saves board placement for portrait and landscape,
+  font size, screen orientation and perspective per book. White is the
+  default. Choose Black for the whole book, or By chapter to follow the author’s orientation.
+  Full backups include books, reading positions and settings.
+
+Give each book a unique lowercase ID. Each step contains a UCI move and its
+explanation. Questions precede the move. Both `text` and `intro` accept a
+string or a sequence of paragraphs and playable examples. Each example has
+a title, intro and steps. Use `"from":"before"` for a substitute move or
+`"from":"after"` for a continuation. Examples may nest up to eight levels.
+The legacy `variation` and a list of `variations` are also supported.
+The reader validates moves. Use analysis to check the commentary.
 
 ## The board screen
 

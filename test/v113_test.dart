@@ -127,7 +127,7 @@ void main() {
     expect(await BookStore.location(example), (0, 3));
     await tap(tester, find.byTooltip(t('books.contents')));
     await tap(tester, find.text(example.chapters.last.title));
-    expect(board(tester).flipped, isTrue);
+    expect(board(tester).flipped, isFalse);
     await tap(tester, find.byKey(next));
     expect(board(tester).lastMove?.uci, 'g7g6');
     expect(await BookStore.location(example), (2, 1));

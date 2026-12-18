@@ -16,8 +16,8 @@ seçilir (küçük / orta / büyük): üçü de pencerenin verebildiği en büy�
 tahtanın oranıdır, yani seçim her ekranda gözle ayırt edilir.
 
 Android'de boyut sorulmaz, tahta sığdığının tamamı kadardır. Telefon
-dikey, tablet yatay çalışır ve ekran dönmez: tablette yatay, yan panelin
-sığdığı tek yönelimdir.
+dikey, tablet yatay çalışır. Kitap okurken ekranı döndürebilir veya
+okuma ayarlarından yönü seçebilirsin.
 
 Diller: Türkçe ve İngilizce. Ayarlardan değiştirilir; varsayılan sistem
 dilidir.
@@ -119,10 +119,19 @@ ya da **JSON yapıştır** ile kitap metnini ekle. İstersen
 Kitabı kaldırmak için yanındaki çöp kutusuna dokun ve silmeyi onayla.
 Seçtiğin kitap ve okuma konumu silinir. Kaynak dosya korunur.
 
-Bir hamleye dokunduğunda tahta ve açıklama birlikte değişir. Soruyu tahtada
-çözebilir, ipucu alabilir veya cevabı görebilirsin. Yan varyantı inceleyip
-geri döndüğünde ana hatta kaldığın yer korunur. Kitaplar ve okuma konumları
-tam yedeklemeye dahildir.
+Hamleye dokunarak konumu ve açıklamayı aç. Metin içindeki bir örneğin
+başlığı başlangıcı, hamleleri ise ilgili konumu açar. İç içe varyantlardan
+geri tuşuyla birer adım çıkarak okuduğun paragrafa dönebilirsin.
+
+- Tahtada bir hamle yapınca deneme başlar. Sorularda önce **Dene** ile
+  serbest çalışmaya geç. Soru simgesi açıklamanın sonundaki soruya götürür.
+- Geri ve ileri oklarıyla denemede gez, işlemci simgesiyle motoru aç.
+  Motor satırından istediğin hamleye kadar oynat. **Kitaba dön** veya
+  geri tuşu asıl konumu getirir. Denemeler kitapta ilerleme sayılmaz.
+- **Okuma ayarları** ile dikeyde üst veya alt, yatayda sol veya sağ konumu
+  seç. Yazı boyutu, ekran yönü ve taşların bakış açısı kitaba özgüdür.
+  Varsayılan beyazdır. **Bölüme göre** seçeneği yazarın önerisini uygular.
+  Tam yedekleme kitapları, okuma konumlarını ve bu ayarları içerir.
 
 Kendi kitabını üretmek için [örnek isteği](Kitap-Istegi-11.3.txt) düzenle.
 Her kitap için benzersiz bir kimlik kullan. Uygulama hamlelerin geçerliliğini

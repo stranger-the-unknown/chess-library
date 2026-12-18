@@ -11,6 +11,7 @@ import 'widgets/army_sheet.dart';
 import 'widgets/responsive.dart';
 import 'screens/home_shell.dart';
 import 'services/app_icon.dart';
+import 'services/display_orientation.dart';
 import 'services/app_store.dart';
 import 'services/backup_service.dart';
 import 'services/corrupt_data.dart';
@@ -25,7 +26,7 @@ import 'theme/app_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await _lockOrientation();
+  await DisplayOrientation.restore();
   try {
     await SettingsService.instance.load();
   } catch (_) {
@@ -90,28 +91,6 @@ bool _storeReadOnly = false;
 
 /// Tercih dosyası bozuk çıktı ama veri kendi dosyalarında sağlam mı?
 bool _dataSurvived = false;
-
-/// Telefon dikey, tablet yatay; ekran dönmüyor.
-///
-/// Ekran döndükçe yerleşim değişiyor, tahta yeniden ölçülüyor ve elde
-/// tutulan telefonda bu istemeden oluyordu. Tablette ise tek sebep var:
-/// yan panelin sığdığı tek yönelim yatay.
-///
-/// Sınıflandırma **ekranın kendi ölçüsüne** bakıyor, pencereninkine
-/// değil: uygulama o anda hangi yönelimde olursa olsun sonuç aynı.
-Future<void> _lockOrientation() async {
-  if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return;
-  final display = WidgetsBinding.instance.platformDispatcher.views.first.display;
-  final logical = display.size / display.devicePixelRatio;
-  await SystemChrome.setPreferredOrientations(
-    Layout.isTabletScreen(logical)
-        ? const [
-            DeviceOrientation.landscapeLeft,
-            DeviceOrientation.landscapeRight,
-          ]
-        : const [DeviceOrientation.portraitUp],
-  );
-}
 
 /// `dart:async` yalnızca bunun için içe aktarılmasın diye küçük yardımcı.
 void unawaited(Future<void> future) {

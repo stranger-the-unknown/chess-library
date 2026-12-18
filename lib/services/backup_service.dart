@@ -108,6 +108,7 @@ class BackupService {
     'playlists_filters_v1',
     'study_books_v1',
     'study_book_places_v1',
+    'study_book_views_v1',
   ];
 
   // -------------------------------------------------------------------

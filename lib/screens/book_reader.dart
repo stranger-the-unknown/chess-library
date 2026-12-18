@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,12 @@ import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 import '../models/chess_engine.dart' as engine;
 import '../models/study_book.dart';
+import '../models/book_view.dart';
+import '../models/move_entry.dart';
+import '../services/display_orientation.dart';
+import '../services/settings_service.dart';
+import 'book_options.dart';
+import 'book_evaluation.dart';
 import '../services/book_store.dart';
 import '../services/sound_service.dart';
 import '../widgets/app_dialogs.dart';
@@ -17,11 +24,15 @@ class BookReader extends StatefulWidget {
       required this.book,
       this.initial = (0, 0),
       this.variation,
-      this.flipped});
+      this.inheritedFlip,
+      this.sharedView,
+      this.initialView});
   final StudyBook book;
   final (int, int) initial;
   final BookLine? variation;
-  final bool? flipped;
+  final bool? inheritedFlip;
+  final ValueNotifier<BookView>? sharedView;
+  final BookView? initialView;
 
   @override
   State<BookReader> createState() => _BookReaderState();
@@ -32,7 +43,22 @@ class _BookReaderState extends State<BookReader> {
   late int _ply = widget.initial.$2;
   bool get _branch => widget.variation != null;
   BookLine get _line => widget.variation ?? widget.book.chapters[_chapter];
-  late bool _flipped = widget.flipped ?? _line.flipped;
+  late final _prefs = widget.sharedView ??
+      ValueNotifier(widget.initialView ?? const BookView());
+  bool get _flipped => switch (_prefs.value.side) {
+        ReadingSide.white => false,
+        ReadingSide.black => true,
+        ReadingSide.author => widget.inheritedFlip ?? _line.flipped,
+      };
+  final List<MoveEntry> _history = [];
+  int _cursor = 0;
+  bool _trial = false, _engine = false;
+  Timer? _timer;
+  bool get _playing => _timer != null;
+  final _trialScroll = ScrollController();
+  final _textKey = GlobalKey();
+  final _boardKey = GlobalKey();
+
   late engine.ChessGame _game = engine.ChessGame.fromFen(_line.position(_ply));
   bool _animate = false, _hint = false, _wrong = false, _correct = false;
   BookStep? get _current => _ply == 0 ? null : _line.steps[_ply - 1];
@@ -44,7 +70,36 @@ class _BookReaderState extends State<BookReader> {
   @override
   void initState() {
     super.initState();
+    if (!_branch) {
+      DisplayOrientation.reading(_prefs.value.rotation);
+      if (widget.initialView == null) _loadView();
+    }
     _focusMove();
+  }
+
+  Future<void> _loadView() async {
+    final original = _prefs.value;
+    try {
+      final view = await BookStore.view(widget.book.id);
+      if (!mounted || !identical(original, _prefs.value)) return;
+      _prefs.value = view;
+      if (original.rotation != view.rotation) {
+        DisplayOrientation.reading(view.rotation);
+      }
+    } catch (_) {
+      if (mounted) AppDialogs.snack(context, t('books.readError'));
+    }
+  }
+
+  Future<void> _changeView(BookView view) async {
+    final rotate = view.rotation != _prefs.value.rotation;
+    _prefs.value = view;
+    if (rotate) DisplayOrientation.reading(view.rotation);
+    try {
+      await BookStore.setView(widget.book.id, view);
+    } catch (_) {
+      if (mounted) AppDialogs.snack(context, t('books.saveError'));
+    }
   }
 
   void _focusMove() {
@@ -57,6 +112,12 @@ class _BookReaderState extends State<BookReader> {
 
   @override
   void dispose() {
+    _timer?.cancel();
+    _trialScroll.dispose();
+    if (!_branch) {
+      _prefs.dispose();
+      DisplayOrientation.restore();
+    }
     _text.dispose();
     _notation.dispose();
     super.dispose();
@@ -77,7 +138,6 @@ class _BookReaderState extends State<BookReader> {
     setState(() {
       if (chapter != null) {
         _chapter = chapter;
-        _flipped = _line.flipped;
       }
       _ply = ply;
       _game = engine.ChessGame.fromFen(_line.position(ply));
@@ -92,9 +152,97 @@ class _BookReaderState extends State<BookReader> {
     _save();
   }
 
+  void _enterTrial() {
+    setState(() => _trial = true);
+  }
+
+  void _stopPlayback() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void _exitTrial() {
+    _stopPlayback();
+    setState(() {
+      _game = engine.ChessGame.fromFen(_line.position(_ply));
+      _history.clear();
+      _cursor = 0;
+      _trial = false;
+      _engine = false;
+      _animate = false;
+    });
+    _focusMove();
+  }
+
+  void _seek(int cursor) {
+    _stopPlayback();
+    setState(() {
+      _cursor = cursor;
+      _game = engine.ChessGame.fromFen(
+          cursor == 0 ? _line.position(_ply) : _history[cursor - 1].fenAfter);
+      _animate = false;
+    });
+    _focusTrial();
+  }
+
+  final _trialMark = GlobalKey();
+  void _focusTrial() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_trialScroll.hasClients) return;
+      final node = _trialMark.currentContext?.findRenderObject();
+      if (node != null) {
+        _trialScroll.position.ensureVisible(node, alignment: .65);
+      }
+    });
+  }
+
+  void _trialMove(engine.ChessMove move) {
+    _stopPlayback();
+    final next = _game.copy();
+    final entry = MoveEntry.play(next, move);
+    setState(() {
+      _trial = true;
+      _animate = true;
+      _history.removeRange(_cursor, _history.length);
+      _history.add(entry);
+      _cursor++;
+      _game = next;
+    });
+    SoundService.instance.playForSan(entry.san);
+    _focusTrial();
+  }
+
+  void _playLine(List<MoveEntry> moves) {
+    int index = 0;
+    void step() {
+      if (!mounted || !_trial) return;
+      if (ModalRoute.isCurrentOf(context) != true) {
+        setState(_stopPlayback);
+        return;
+      }
+      final entry = moves[index++];
+      final move = _game.moveFromUci(entry.uci);
+      if (move == null) {
+        setState(_stopPlayback);
+        return;
+      }
+      _trialMove(move);
+      if (index < moves.length) {
+        final settings = SettingsService.instance;
+        _timer = Timer(
+            settings.moveDelay(entry.san, settings.gameWatchSpeed.pace), step);
+      }
+    }
+
+    if (moves.isNotEmpty) step();
+  }
+
   void _try(engine.ChessMove move) {
     final expected = _next;
-    if (expected?.question == null) return;
+    if (_trial || expected?.question == null) {
+      _trialMove(move);
+      return;
+    }
     if (expected!.move.sameAs(move)) {
       _go(_ply + 1, correct: true);
     } else {
@@ -150,14 +298,23 @@ class _BookReaderState extends State<BookReader> {
     }
   }
 
-  void _analyze() {
-    Navigator.push(
+  Future<void> _analyze() async {
+    final previous = _engine;
+    setState(() {
+      _stopPlayback();
+      _engine = false;
+    });
+    DisplayOrientation.restore();
+    await Navigator.push(
         context,
         MaterialPageRoute(
             builder: (_) => GameScreen(
                 startFen: _game.fen,
                 startFlipped: _flipped,
                 title: _line.title)));
+    if (!mounted) return;
+    DisplayOrientation.reading(_prefs.value.rotation);
+    if (previous) setState(() => _engine = true);
   }
 
   Widget _moves(ColorScheme colors) {
@@ -204,9 +361,24 @@ class _BookReaderState extends State<BookReader> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final pending = _next;
-    final variation = _current?.variation;
+    final blocks = _current?.text ?? _line.intro;
+    final prose = theme.textTheme.bodyLarge
+        ?.copyWith(height: 1.5, fontSize: _prefs.value.font.toDouble());
     return Column(children: [
-      _moves(colors),
+      if (_trial) ...[
+        _trialStrip(),
+        if (_engine && !_playing)
+          BookEvaluation(
+              key: ValueKey(_game.fen), fen: _game.fen, onPlay: _playLine),
+      ] else
+        Row(children: [
+          Expanded(child: _moves(colors)),
+          if (pending?.question != null)
+            IconButton(
+                tooltip: t('books.question'),
+                icon: const Icon(Icons.quiz_outlined),
+                onPressed: _showFeedback),
+        ]),
       Expanded(
           child: SingleChildScrollView(
               controller: _text,
@@ -227,7 +399,12 @@ class _BookReaderState extends State<BookReader> {
                     Text(_line.title,
                         style: theme.textTheme.titleLarge
                             ?.copyWith(fontWeight: FontWeight.w700)),
-                    if (_correct)
+                    if (_trial && _cursor == 0)
+                      Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(t('books.trialHint'),
+                              style: theme.textTheme.bodySmall)),
+                    if (!_trial && _correct)
                       Padding(
                           padding: const EdgeInsets.only(top: 10),
                           child: Text('✓  ${t('books.correct')}',
@@ -235,24 +412,21 @@ class _BookReaderState extends State<BookReader> {
                                   color: colors.primary,
                                   fontWeight: FontWeight.bold))),
                     const SizedBox(height: 9),
-                    SelectableText(_current?.text ?? _line.intro,
-                        style:
-                            theme.textTheme.bodyLarge?.copyWith(height: 1.48)),
-                    if (variation != null)
-                      Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: TextButton.icon(
-                              icon: const Icon(Icons.alt_route_rounded),
-                              label: Text(
-                                  "${t('books.variation')} · ${variation.title}"),
-                              onPressed: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (_) => BookReader(
-                                          book: widget.book,
-                                          variation: variation,
-                                          flipped: _flipped))))),
-                    if (pending != null && pending.question != null)
+                    for (final block in blocks)
+                      Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: switch (block) {
+                            BookParagraph(:final value) =>
+                              SelectableText(value, style: prose),
+                            BookLine line => _example(line, colors)
+                          }),
+                    if (!_trial &&
+                        !_branch &&
+                        _ply == 0 &&
+                        pending?.question == null)
+                      Text(t('books.reading'),
+                          style: theme.textTheme.bodySmall),
+                    if (!_trial && pending != null && pending.question != null)
                       Container(
                           margin: const EdgeInsets.only(top: 12),
                           padding: const EdgeInsets.all(14),
@@ -288,8 +462,108 @@ class _BookReaderState extends State<BookReader> {
                                                   colors.onPrimaryContainer))),
                               ])),
                   ]))),
-      _controls(),
     ]);
+  }
+
+  Future<void> _exampleAt(BookLine line, int ply) async {
+    final resumeEngine = _engine;
+    if (_trial) {
+      setState(() {
+        _stopPlayback();
+        _engine = false;
+      });
+    }
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => BookReader(
+                book: widget.book,
+                variation: line,
+                initial: (_chapter, ply),
+                sharedView: _prefs,
+                inheritedFlip: widget.inheritedFlip ?? _line.flipped)));
+    if (mounted && resumeEngine) setState(() => _engine = true);
+  }
+
+  Widget _example(BookLine line, ColorScheme colors) {
+    final shown =
+        line.steps.takeWhile((step) => step.question == null).take(10).toList();
+    return Material(
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(14),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          TextButton.icon(
+              style: TextButton.styleFrom(
+                  alignment: AlignmentDirectional.centerStart),
+              icon: const Icon(Icons.alt_route_rounded),
+              label: Text(line.title),
+              onPressed: () => _exampleAt(line, 0)),
+          if (shown.isNotEmpty)
+            Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                child: Wrap(spacing: 6, runSpacing: 4, children: [
+                  for (int i = 0; i < shown.length; i++)
+                    ActionChip(
+                        label: Text(shown[i].label,
+                            style: Theme.of(context).textTheme.labelLarge),
+                        onPressed: () => _exampleAt(line, i + 1)),
+                ])),
+        ]));
+  }
+
+  Widget _trialStrip() {
+    return SizedBox(
+        height: 48,
+        child: SingleChildScrollView(
+            controller: _trialScroll,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(children: [
+              for (int i = 0; i <= _history.length; i++)
+                Padding(
+                    key: i == _cursor ? _trialMark : null,
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: ChoiceChip(
+                        selected: i == _cursor,
+                        showCheckmark: false,
+                        label: Text(
+                            i == 0 ? t('books.trial') : _history[i - 1].san,
+                            style: Theme.of(context).textTheme.labelLarge),
+                        onSelected: (_) => _seek(i))),
+            ])));
+  }
+
+  Widget _trialControls() {
+    return Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
+        child: Row(children: [
+          IconButton(
+              tooltip: t('game.undoExplore'),
+              icon: const Icon(Icons.undo_rounded),
+              onPressed: _cursor > 0 ? () => _seek(_cursor - 1) : null),
+          IconButton(
+              tooltip: t('books.redo'),
+              icon: const Icon(Icons.redo_rounded),
+              onPressed:
+                  _cursor < _history.length ? () => _seek(_cursor + 1) : null),
+          if (_playing)
+            IconButton(
+                tooltip: t('books.trialPlaying'),
+                icon: const Icon(Icons.stop_rounded),
+                onPressed: () => setState(_stopPlayback))
+          else
+            IconButton(
+                tooltip: t(_engine ? 'game.analysisOff' : 'game.analysisOn'),
+                isSelected: _engine,
+                icon: const Icon(Icons.memory),
+                onPressed: () => setState(() => _engine = !_engine)),
+          Expanded(
+              child: FilledButton(
+                  key: const Key('book-return'),
+                  onPressed: _exitTrial,
+                  child: Text(t('books.back'), textAlign: TextAlign.center))),
+        ]));
   }
 
   Widget _controls() {
@@ -297,7 +571,7 @@ class _BookReaderState extends State<BookReader> {
     final label = _next != null
         ? (question ? t('books.reveal') : t('common.next'))
         : _branch
-            ? t('books.return')
+            ? t('books.parent')
             : _chapter + 1 < widget.book.chapters.length
                 ? t('books.more')
                 : t('books.finish');
@@ -322,7 +596,11 @@ class _BookReaderState extends State<BookReader> {
                   setState(() => _hint = !_hint);
                   if (_hint) _showFeedback();
                 }),
-          const SizedBox(width: 8),
+          TextButton(
+              key: const Key('book-trial'),
+              onPressed: _enterTrial,
+              child: Text(t('books.try'))),
+          const SizedBox(width: 4),
           Expanded(
               child: FilledButton(
                   onPressed: _forward,
@@ -332,56 +610,98 @@ class _BookReaderState extends State<BookReader> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-            title: Text(_branch ? t('books.variation') : widget.book.title),
-            actions: [
-              if (!_branch)
-                IconButton(
-                    tooltip: t('books.contents'),
-                    onPressed: _contents,
-                    icon: const Icon(Icons.format_list_numbered_rounded)),
-              IconButton(
-                  tooltip: t('common.flipBoard'),
-                  onPressed: () => setState(() => _flipped = !_flipped),
-                  icon: const Icon(Icons.swap_vert_rounded)),
-              IconButton(
-                  tooltip: t('common.openInAnalysis'),
-                  onPressed: _analyze,
-                  icon: const Icon(Icons.insights_rounded)),
-            ]),
-        body: SafeArea(child: LayoutBuilder(builder: (context, box) {
-          final wide =
-              box.maxWidth >= 700 || box.maxWidth > box.maxHeight * 1.45;
-          final side = wide
-              ? math.min(box.maxHeight - 12, box.maxWidth * .51)
-              : math.min(box.maxWidth - 24, box.maxHeight * .48);
-          final board = Center(
-              child: SizedBox.square(
-                  dimension: math.max(0.0, side),
-                  child: ChessBoardWidget(
-                    key: ValueKey(_chapter),
-                    game: _game,
-                    flipped: _flipped,
-                    interactive: _next?.question != null,
-                    onMove: _try,
-                    lastMove: _current?.move,
-                    animateLastMove: _animate,
-                  )));
-          if (wide) {
-            return Row(children: [
-              Expanded(child: board),
-              SizedBox(
-                  width: math.min(560, box.maxWidth * .47),
-                  child: _body(context))
-            ]);
-          }
-          return Column(children: [
-            const SizedBox(height: 6),
-            board,
-            const SizedBox(height: 6),
-            Expanded(child: _body(context))
-          ]);
-        })),
-      );
+  Widget build(BuildContext context) => ValueListenableBuilder<BookView>(
+      valueListenable: _prefs,
+      builder: (context, view, _) => PopScope<void>(
+          canPop: !_trial,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && _trial) _exitTrial();
+          },
+          child: Scaffold(
+            appBar: AppBar(
+                leading: _trial ? BackButton(onPressed: _exitTrial) : null,
+                title: Text(
+                    _trial
+                        ? t('books.trial')
+                        : _branch
+                            ? _line.title
+                            : widget.book.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+                titleSpacing: 4,
+                actions: [
+                  if (!_branch && !_trial)
+                    IconButton(
+                        tooltip: t('books.contents'),
+                        onPressed: _contents,
+                        icon: const Icon(Icons.format_list_numbered_rounded)),
+                  IconButton(
+                      tooltip: t('common.flipBoard'),
+                      onPressed: () => _changeView(view.copyWith(
+                          side: _flipped
+                              ? ReadingSide.white
+                              : ReadingSide.black)),
+                      icon: const Icon(Icons.swap_vert_rounded)),
+                  IconButton(
+                      tooltip: t('common.openInAnalysis'),
+                      onPressed: _analyze,
+                      icon: const Icon(Icons.insights_rounded)),
+                  IconButton(
+                      tooltip: t('books.options'),
+                      onPressed: () {
+                        if (_playing) setState(_stopPlayback);
+                        showBookOptions(context, _prefs, _changeView);
+                      },
+                      icon: const Icon(Icons.tune_rounded)),
+                ]),
+            body: SafeArea(child: LayoutBuilder(builder: (context, box) {
+              final wide =
+                  MediaQuery.orientationOf(context) == Orientation.landscape;
+              final side = wide
+                  ? math.min(box.maxHeight - 12, box.maxWidth * .49)
+                  : math.min(box.maxWidth - 24, box.maxHeight * .48);
+              final board = Center(
+                  key: _boardKey,
+                  child: SizedBox.square(
+                      dimension: math.max(0.0, side),
+                      child: ChessBoardWidget(
+                          key: ValueKey(_chapter),
+                          game: _game,
+                          flipped: _flipped,
+                          interactive: true,
+                          onMove: _try,
+                          lastMove: _cursor > 0
+                              ? _history[_cursor - 1].move
+                              : _current?.move,
+                          animateLastMove: _animate)));
+              final page = KeyedSubtree(key: _textKey, child: _body(context));
+              final buttons = _trial ? _trialControls() : _controls();
+              if (wide) {
+                return Row(
+                    textDirection:
+                        view.right ? TextDirection.rtl : TextDirection.ltr,
+                    children: [
+                      Expanded(child: board),
+                      SizedBox(
+                          width: math.min(620, box.maxWidth * .5),
+                          child: Column(
+                              children: [Expanded(child: page), buttons]))
+                    ]);
+              }
+              return Column(children: [
+                Expanded(
+                    child: Column(
+                        verticalDirection: view.bottom
+                            ? VerticalDirection.up
+                            : VerticalDirection.down,
+                        children: [
+                      const SizedBox(height: 6),
+                      board,
+                      const SizedBox(height: 6),
+                      Expanded(child: page)
+                    ])),
+                buttons,
+              ]);
+            })),
+          )));
 }

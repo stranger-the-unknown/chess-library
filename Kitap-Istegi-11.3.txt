@@ -1,7 +1,7 @@
 Konu: [ör. İtalyan Açılışı’nda siyahın kısa rok öncesi dikkat etmesi gerekenler]
 Seviyem: [ör. 1400 Lichess rapid]
 Hedefim: [ör. Rakip f7 karesine saldırdığında savunma hamlesini kendim bulmak]
-Uzunluk: [ör. 3 kısa bölüm, bölüm başına 1 soru ve 1 yan varyant]
+Uzunluk: [ör. 3 kısa bölüm, bölüm başına 1 soru ve en az 2 örnek varyant]
 
 Bana bu hedefe yönelik özgün, Türkçe, etkileşimli bir satranç kitabı hazırla. Sadece geçerli UTF-8 JSON çıktısı ver. Markdown veya ek açıklama yazma. Kitabı Chess Library uygulamasına aktaracağım.
 
@@ -9,11 +9,36 @@ Her bölümü somut bir karar etrafında kur. Hamlelerden önce konumu tanıt. H
 
 Biçim kuralları
 - format tam olarak "chess-library-book/1" olmalı. Kitap için benzersiz bir id üret. İlk karakter küçük Latin harfi veya rakam olmalı. Devamında bunlara ek olarak - ve _ kullanabilirsin. En çok 80 karakter.
-- Kitapta title ve chapters zorunlu, author isteğe bağlı. Her bölümde title, intro ve steps bulunmalı. Standart başlangıçtan başlıyorsa fen alanını ekleme. Özel konumda altı alanı da içeren geçerli FEN kullan. Siyah taraftan bakmak için flipped değerini true yap. Sırayı FEN belirler.
+- Kitapta title ve chapters zorunlu, author isteğe bağlı. Her bölümde title, intro ve steps bulunmalı. Standart başlangıçtan başlıyorsa fen alanını ekleme. Özel konumda altı alanı da içeren geçerli FEN kullan. Bölümü siyah açısından incelemeyi öneriyorsan flipped değerini true yap. Okuyucunun kişisel yön seçimi önceliklidir. Sırayı FEN belirler.
 - Her adım tek bir yarım hamledir. move alanında küçük harfli UCI kullan (e2e4, e1g1, a7a8q). text hamle sonrasında gösterilir. Hamle bir soruysa question ve isteğe bağlı hint hamleden önce gösterilir. Boş metin kullanma.
-- Bir adıma isteğe bağlı tek bir variation ekleyebilirsin. Bu nesnede title, intro, steps bulunur. Yan kol, bağlandığı adım oynanmadan ÖNCE başlar. Ana hamlenin yerine aynı tarafın alternatif hamlesiyle başla. Yan kol içinde fen veya başka variation kullanma.
+- Metin içinde oynanabilir örnekler için text değerini bir dizi olarak yaz. Dizide açıklama metinleri ve örnek nesneleri okuma sırasında art arda yer alır. Her örnekte title, intro ve steps zorunlu. Örneğin başlığını kısa tut. Ana hat ile örnekleri karıştırma. Yan kol bitince anlatım ana konumdan sürer.
+- Bir hamle yerine başka bir hamleyi incelemek için örneğe "from":"before" yaz. Örnek, açıklanan hamleden ÖNCE aynı tarafın alternatif hamlesiyle başlar. O hamle oynandıktan sonraki olası bir cevabı incelemek için "from":"after" yaz. Örnek, hamleden SONRA rakibin cevabıyla başlar. Yan kollarda fen kullanma. Her kolun hamlelerini kendi konumundan doğrula.
+- Aynı açıklamaya birden fazla örnek yerleştirebilirsin. Örneklerin içinde de örnekler olabilir. En çok 8 düzey desteklenir, okuma kolaylığı için gerekmedikçe 2 düzeyi aşma. intro da metin ve örnek dizisi olabilir. intro içindeki örnekler bölümün veya yan kolun başlangıç konumundan başlar.
+- Tek bir açıklamanın sonundaki yan kollar için isteğe bağlı variations dizisi de desteklenir. Aynı örneği iki ayrı yerde tekrarlama. Soru ve ipuçlarında hedef hamleyi açık etme.
 - Her bölümde ve her yan kolda 1–500 adım olmalı. Kitapta en fazla 200 bölüm, yan kollar dahil toplam 5000 adım ve 2 MiB veri olabilir. Başlık ve yazar en fazla 160, açıklama başına en fazla 16000 karakter kullan.
 - Çıktıyı vermeden önce her ana ve yan hattı kendi başlangıç konumundan oynatarak doğrula. Mat iddialarını ve açıklamaların konumla uyumunu kontrol et. Emin olmadığın örnekleri çıkar.
 
 Kısa biçim örneği (yeni kitabın içeriğini yukarıdaki konuya göre yaz)
-{"format":"chess-library-book/1","id":"merkez-dersi","title":"Merkez mücadelesi","chapters":[{"title":"İlk karar","intro":"Beyazın iki merkez karesini nasıl etkileyebileceğine bak.","steps":[{"move":"e2e4","question":"Şahın önündeki piyonu iki kare sürerek merkeze yerleşebilir misin?","hint":"Bu hamle f1 filinin yolunu da açar.","text":"Piyon e4’ü tutar ve d5’i kontrol eder.","variation":{"title":"Diğer merkez piyonu","intro":"Aynı konumda d piyonunu deneyelim.","steps":[{"move":"d2d4","text":"Piyon şimdi d4’te ve e5’i kontrol ediyor."}]}},{"move":"e7e5","text":"Siyah e5’e yerleşerek d4’ü kontrol ediyor."}]}]}
+{
+  "format": "chess-library-book/1",
+  "id": "merkez-dersi",
+  "title": "Merkez mücadelesi",
+  "chapters": [{
+    "title": "İlk karar",
+    "intro": "Siyahın d4 karesini kontrol etmek için hangi piyonları kullanabileceğine bak.",
+    "steps": [
+      {"move": "e2e4", "text": "Beyaz merkezde yer kazanıyor."},
+      {"move": "e7e5", "text": [
+        "Siyah aynı şekilde karşılık verdi. Aynı kareyi kanattan da kontrol edebilirdi.",
+        {"title": "A · Kanattan karşılık", "from": "before", "intro": "1.e4 konumuna dönelim.", "steps": [
+          {"move": "c7c5", "text": "Siyah d4 karesini bu kez c piyonuyla kontrol ediyor."}
+        ]},
+        "Ana hatta beyazın ikinci hamlesi için iki adayımız var.",
+        {"title": "B · Önce fil", "from": "after", "intro": "1.e4 e5 sonrasındayız.", "steps": [
+          {"move": "f1c4", "text": "Beyaz fil f7 piyonuna bakıyor."}
+        ]}
+      ]},
+      {"move": "g1f3", "question": "Hangi at hamlesi e5 piyonuna saldırır?", "hint": "Şah kanadındaki atın gidebildiği kareleri incele.", "text": "At f3’ten e5’e saldırır ve d4’ü destekler."}
+    ]
+  }]
+}

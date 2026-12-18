@@ -2,12 +2,22 @@ import 'dart:convert';
 
 import 'chess_engine.dart';
 
+sealed class BookBlock {
+  const BookBlock();
+}
+
+class BookParagraph extends BookBlock {
+  const BookParagraph(this.value);
+  final String value;
+}
+
 /// A chapter (or a side line) starts at [fen]. Each step stores its verified
 /// position, so jumping to a diagram never needs to replay a whole game.
-class BookLine {
+class BookLine extends BookBlock {
   const BookLine(this.title, this.intro, this.fen, this.steps, this.flipped);
 
-  final String title, intro, fen;
+  final String title, fen;
+  final List<BookBlock> intro;
   final bool flipped;
   final List<BookStep> steps;
 
@@ -16,12 +26,13 @@ class BookLine {
 
 class BookStep {
   const BookStep(this.move, this.san, this.label, this.fen, this.text,
-      this.question, this.hint, this.variation);
+      this.question, this.hint);
 
   final ChessMove move;
-  final String san, label, fen, text;
+  final String san, label, fen;
+  final List<BookBlock> text;
   final String? question, hint;
-  final BookLine? variation;
+  BookLine? get variation => text.whereType<BookLine>().firstOrNull;
 }
 
 class StudyBook {
@@ -71,10 +82,58 @@ class _BookParser {
   int count = 0;
   static final _uci = RegExp(r'^[a-h][1-8][a-h][1-8][qrbn]?$');
 
-  BookLine line(Object? value, String path, {String? from}) {
+  /// Prose and playable examples can alternate in the same paragraph.
+  /// Start a replacement before the annotated move, a continuation after it.
+  List<BookBlock> passage(Map source, String key, String path, String before,
+      String after, int depth) {
+    final blocks = <BookBlock>[];
+    void branch(Object? raw, String field) {
+      if (raw is! Map || depth >= 8) throw FormatException(field);
+      final anchor = raw['from'] ?? 'before';
+      if (anchor != 'before' && anchor != 'after') {
+        throw FormatException('$field.from');
+      }
+      blocks.add(line(raw, field,
+          from: anchor == 'after' ? after : before, depth: depth + 1));
+    }
+
+    final content = source[key];
+    if (content is List) {
+      if (content.isEmpty || content.length > 500) {
+        throw FormatException('$path.$key');
+      }
+      for (int i = 0; i < content.length; i++) {
+        final item = content[i];
+        final at = '$path.$key[${i + 1}]';
+        if (item is String) {
+          if (item.trim().isEmpty || item.length > 16000) {
+            throw FormatException(at);
+          }
+          blocks.add(BookParagraph(item.trim()));
+        } else {
+          branch(item, at);
+        }
+      }
+    } else {
+      blocks.add(BookParagraph(_field(source, key, path)));
+    }
+    // Older books have a single variation alongside a plain text field.
+    if (key == 'text' && source['variation'] != null) {
+      branch(source['variation'], '$path.variation');
+    }
+    final alternatives = source['variations'];
+    if (alternatives != null) {
+      if (alternatives is! List) throw FormatException('$path.variations');
+      for (int i = 0; i < alternatives.length; i++) {
+        branch(alternatives[i], '$path.variations[${i + 1}]');
+      }
+    }
+    return blocks;
+  }
+
+  BookLine line(Object? value, String path, {String? from, int depth = 0}) {
     if (value is! Map) throw FormatException(path);
     final title = _field(value, 'title', path, 160);
-    final intro = _field(value, 'intro', path);
     if (from != null && value.containsKey('fen')) {
       throw FormatException('$path.fen');
     }
@@ -83,6 +142,7 @@ class _BookParser {
             ? ChessGame().fen
             : _field(value, 'fen', path, 128));
     if (ChessGame.validateFen(fen) != null) throw FormatException('$path.fen');
+    final intro = passage(value, 'intro', path, fen, fen, depth);
     final game = ChessGame.fromFen(fen);
     final moves = value['steps'];
     if (moves is! List || moves.isEmpty || moves.length > 500) {
@@ -98,22 +158,17 @@ class _BookParser {
       if (move == null || move.uci != uci) {
         throw FormatException('$at.move ($uci)');
       }
-      final text = _field(step, 'text', at);
+      final before = game.fen;
       final question =
           step['question'] == null ? null : _field(step, 'question', at);
       final hint = step['hint'] == null ? null : _field(step, 'hint', at);
       if (question == null && hint != null) throw FormatException('$at.hint');
-      BookLine? variation;
-      if (step['variation'] != null) {
-        if (from != null) throw FormatException('$at.variation');
-        variation = line(step['variation'], '$at.variation', from: game.fen);
-      }
       final san = game.sanFor(move);
       final label =
           "${game.fullmoveNumber}${game.sideToMove == Color.white ? '.' : '...'} $san";
       if (!game.makeMove(move)) throw FormatException('$at.move');
-      result.add(BookStep(
-          move, san, label, game.fen, text, question, hint, variation));
+      final text = passage(step, 'text', at, before, game.fen, depth);
+      result.add(BookStep(move, san, label, game.fen, text, question, hint));
     }
     if (value.containsKey('flipped') && value['flipped'] is! bool) {
       throw FormatException('$path.flipped');
