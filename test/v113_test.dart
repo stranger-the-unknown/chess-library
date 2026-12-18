@@ -28,7 +28,7 @@ import 'package:chess_pgn_reader/widgets/move_list.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final raw = File('assets/books/f7_tr.json').readAsStringSync();
+  final raw = File('examples/books/f7_tr.json').readAsStringSync();
   final example = StudyBook.parse(raw);
   setUp(() async {
     SharedPreferences.setMockInitialValues({
@@ -47,7 +47,7 @@ void main() {
   test('Both book editions, side line, FEN and invalid AI moves', () {
     for (final lang in ['tr', 'en']) {
       final book = StudyBook.parse(
-          File('assets/books/f7_$lang.json').readAsStringSync());
+          File('examples/books/f7_$lang.json').readAsStringSync());
       final line = book.chapters.first;
       expect(line.steps[2].variation!.fen, line.position(2));
       expect(line.steps[2].variation!.steps.first.san, 'Nf3');
@@ -67,7 +67,7 @@ void main() {
         throwsFormatException);
   });
   test('Saved books, ordered progress, backup and deletion', () async {
-    final data = raw.replaceAll(BookStore.demoId, 'f7-edition');
+    final data = raw.replaceAll(example.id, 'f7-edition');
     final book = StudyBook.parse(data);
     await BookStore.save(book, data);
     await Future.wait(
@@ -141,11 +141,12 @@ void main() {
         depth: 9,
         pvUci: ['e7e5', 'g1f3']);
     await open(tester, const BooksScreen(), size: const Size(900, 500));
+    expect(find.text(t('books.empty')), findsOneWidget);
+    expect(find.byType(ListTile), findsNothing);
     await tester.tap(find.text(t('books.paste')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.enterText(
-        find.byType(TextField), raw.replaceFirst('sample-f7', 'user-f7'));
+    await tester.enterText(find.byType(TextField), raw);
     await tester.tap(find.text(t('common.ok')));
     await tester.pumpAndSettle();
     await tap(tester, find.byKey(next));
@@ -162,9 +163,54 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text(example.title), findsNWidgets(2));
+    expect(find.text(t('books.empty')), findsNothing);
+    expect(find.text(example.title), findsOneWidget);
     await tap(tester, find.text(example.title).first);
     expect(board(tester).game.fen, fen);
+  });
+  testWidgets('Cancel, delete one book, reopen and remove the last book',
+      (tester) async {
+    final otherRaw = File('examples/books/f7_en.json').readAsStringSync();
+    final other = StudyBook.parse(otherRaw);
+    await BookStore.save(example, raw);
+    await BookStore.save(other, otherRaw);
+    await BookStore.mark(example.id, 1, 1);
+    await BookStore.mark(other.id, 2, 1);
+    await open(tester, const BooksScreen());
+
+    Future<void> remove(StudyBook book, {bool cancel = false}) async {
+      await tap(tester, find.byKey(ValueKey('delete-book-${book.id}')));
+      expect(
+          find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.textContaining(book.title)),
+          findsOneWidget);
+      await tap(
+          tester,
+          cancel
+              ? find.text(t('common.giveUp'))
+              : find.widgetWithText(ElevatedButton, t('common.delete')));
+    }
+
+    await remove(example, cancel: true);
+    expect(await BookStore.location(example), (1, 1));
+    expect(find.text(example.title), findsOneWidget);
+    await remove(example);
+    expect(find.text(example.title), findsNothing);
+    expect(await BookStore.location(example), (0, 0));
+    expect(await BookStore.location(other), (2, 1));
+    expect((await BookStore.catalog()).keys, [other.id]);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(const MaterialApp(home: BooksScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text(other.title), findsOneWidget);
+    expect(find.text(example.title), findsNothing);
+    await remove(other);
+    expect(find.text(t('books.empty')), findsOneWidget);
+    expect(await BookStore.catalog(), isEmpty);
+    expect(await BookStore.location(other), (0, 0));
+    expect(find.text(t('books.file')), findsOneWidget);
+    expect(find.text(t('books.paste')), findsOneWidget);
   });
   const moves = ['e2e4', 'e7e5', 'g1f3'];
   Future<SearchResult> analyze(String fen) async => const SearchResult(

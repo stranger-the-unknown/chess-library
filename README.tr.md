@@ -112,16 +112,20 @@ oynarsın; menüden tahtayı PNG olarak kaydedebilirsin.
 
 ## İnteraktif kitaplar
 
-**Oyna → İnteraktif kitaplar** yolundan *f7 karesinin sırrı* kitabını aç.
+**Oyna → İnteraktif kitaplar** bölümündeki kitaplık başlangıçta boştur.
+**Dosyadan ekle** ile Chess Library biçiminde JSON veya TXT dosyası seç
+ya da **JSON yapıştır** ile kitap metnini ekle. İstersen
+[örnek kitabı](examples/books/f7_tr.json) ayrıca indirip içe aktar.
+Kitabı kaldırmak için yanındaki çöp kutusuna dokun ve silmeyi onayla.
+Seçtiğin kitap ve okuma konumu silinir. Kaynak dosya korunur.
+
 Bir hamleye dokunduğunda tahta ve açıklama birlikte değişir. Soruyu tahtada
 çözebilir, ipucu alabilir veya cevabı görebilirsin. Yan varyantı inceleyip
 geri döndüğünde ana hatta kaldığın yer korunur. Kitaplar ve okuma konumları
 tam yedeklemeye dahildir.
 
 Kendi kitabını üretmek için [örnek isteği](Kitap-Istegi-11.3.txt) düzenle.
-**Dosyadan ekle** ile JSON veya TXT dosyasını seç ya da **JSON yapıştır**
-düğmesini kullan. [Örnek kitap](assets/books/f7_tr.json) içindeki
-`sample-f7` kimliği uygulamaya ayrılmıştır. Uygulama hamlelerin geçerliliğini
+Her kitap için benzersiz bir kimlik kullan. Uygulama hamlelerin geçerliliğini
 denetler. Yorumların doğruluğunu analiz tahtasında inceleyebilirsin.
 
 ## Tahta ekranı

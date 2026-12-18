@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/study_book.dart';
@@ -16,16 +15,12 @@ class BooksScreen extends StatefulWidget {
 
 class _BooksScreenState extends State<BooksScreen> {
   Map<String, dynamic> _books = {};
-  StudyBook? _sample;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
     _run(() async {
-      final raw =
-          await rootBundle.loadString('assets/books/f7_${Strings.code}.json');
-      _sample = StudyBook.parse(raw);
       _books = await BookStore.catalog();
     });
   }
@@ -74,7 +69,6 @@ class _BooksScreenState extends State<BooksScreen> {
         if (raw == null || !mounted) return;
         final book = await BookStore.validate(raw);
         if (!mounted) return;
-        if (book.id == BookStore.demoId) throw const FormatException('id');
         if (_books.containsKey(book.id) &&
             !await AppDialogs.confirm(context,
                 title: t('books.replace'),
@@ -100,8 +94,7 @@ class _BooksScreenState extends State<BooksScreen> {
         _books = await BookStore.catalog();
       });
 
-  Widget _item(String name, String description, VoidCallback onTap,
-      {String? id}) {
+  Widget _item(String id, String name, String description, VoidCallback onTap) {
     final scheme = Theme.of(context).colorScheme;
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -113,22 +106,17 @@ class _BooksScreenState extends State<BooksScreen> {
             width: 44,
             height: 54,
             decoration: BoxDecoration(
-                color: id == null
-                    ? scheme.primaryContainer
-                    : scheme.secondaryContainer,
+                color: scheme.secondaryContainer,
                 borderRadius: BorderRadius.circular(8)),
             child: Icon(Icons.auto_stories_rounded,
-                color: id == null
-                    ? scheme.onPrimaryContainer
-                    : scheme.onSecondaryContainer)),
+                color: scheme.onSecondaryContainer)),
         title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text(description),
-        trailing: id == null
-            ? const Icon(Icons.chevron_right_rounded)
-            : IconButton(
-                tooltip: t('common.delete'),
-                onPressed: () => _delete(id, name),
-                icon: const Icon(Icons.delete_outline)),
+        trailing: IconButton(
+            key: ValueKey('delete-book-$id'),
+            tooltip: t('common.delete'),
+            onPressed: () => _delete(id, name),
+            icon: const Icon(Icons.delete_outline)),
         onTap: onTap,
       ),
     );
@@ -156,6 +144,13 @@ class _BooksScreenState extends State<BooksScreen> {
                                     icon: const Icon(Icons.content_paste),
                                     label: Text(t('books.paste'))),
                               ]),
+                              if (!_busy && _books.isEmpty)
+                                Padding(
+                                    padding: const EdgeInsets.only(top: 24),
+                                    child: Text(t('books.empty'),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium)),
                               Padding(
                                   padding:
                                       const EdgeInsets.symmetric(vertical: 16),
@@ -165,13 +160,6 @@ class _BooksScreenState extends State<BooksScreen> {
                                 const LinearProgressIndicator(),
                               for (final entry in _books.entries)
                                 _stored(entry.key, entry.value),
-                              if (_sample case final sample?)
-                                _item(
-                                    sample.title,
-                                    "${t('books.example')} · ${t('books.count', {
-                                          'n': sample.chapters.length
-                                        })}",
-                                    () => _run(() => _open(sample))),
                             ]))))),
       );
 
@@ -179,6 +167,7 @@ class _BooksScreenState extends State<BooksScreen> {
     final meta = data is Map ? data : const {};
     final title = meta['title'] is String ? meta['title'] as String : id;
     return _item(
+        id,
         title,
         [
           if (meta['author'] is String && meta['author'] != '') meta['author'],
@@ -191,7 +180,6 @@ class _BooksScreenState extends State<BooksScreen> {
               final book = await BookStore.validate(meta['source']);
               if (book.id != id) throw const FormatException('id');
               if (mounted) await _open(book);
-            }),
-        id: id);
+            }));
   }
 }

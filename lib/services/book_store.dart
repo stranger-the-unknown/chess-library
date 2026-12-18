@@ -8,7 +8,6 @@ import 'app_store.dart';
 class BookStore {
   static const books = 'study_books_v1';
   static const places = 'study_book_places_v1';
-  static const demoId = 'sample-f7';
   static Future<void>? _pending;
 
   static Future<Map<String, dynamic>> _map(String key) async {
@@ -53,7 +52,6 @@ class BookStore {
   }
 
   static Future<void> save(StudyBook book, String raw) async {
-    if (book.id == demoId) throw const FormatException('id');
     await _edit(books, book.id, {
       'title': book.title,
       'author': book.author,
