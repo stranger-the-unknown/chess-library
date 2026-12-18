@@ -1,0 +1,91 @@
+{
+  "format": "chess-library-book/1",
+  "id": "sample-f7",
+  "title": "The secret of f7",
+  "author": "Chess Library",
+  "chapters": [
+    {
+      "title": "The bishop’s diagonal",
+      "intro": "Which black pieces defend the f7 pawn at the start? Only the king. Follow the white bishop as it takes aim at this square.",
+      "steps": [
+        {
+          "move": "e2e4",
+          "text": "The e4 pawn takes space in the centre. Trace the diagonal it opened, starting at f1."
+        },
+        {
+          "move": "e7e5",
+          "text": "Black also occupies the centre. The king is still the sole defender of f7."
+        },
+        {
+          "move": "f1c4",
+          "text": "The bishop looks through d5 and e6 to f7. Taking now would trade a bishop for a pawn. We need a second attacker.",
+          "question": "Move the white bishop to attack f7 in one move.",
+          "hint": "Where do the diagonals from f1 and f7 meet?",
+          "variation": {
+            "title": "Developing the knight first",
+            "intro": "From the same position, consider a natural developing move that attacks e5.",
+            "steps": [
+              {
+                "move": "g1f3",
+                "text": "The knight attacks e5 and clears a square for castling."
+              },
+              {
+                "move": "b8c6",
+                "text": "Black defends e5. White can still develop the bishop to c4."
+              }
+            ]
+          }
+        },
+        {
+          "move": "b8c6",
+          "text": "The knight protects e5 but does not defend f7."
+        },
+        {
+          "move": "d1h5",
+          "text": "The queen attacks both e5 and f7 from h5. On f7 the queen would be protected by the bishop on c4."
+        }
+      ]
+    },
+    {
+      "title": "Spot the threat",
+      "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3",
+      "intro": "Black to move. Keep the position of the white queen and the bishop’s diagonal in mind.",
+      "steps": [
+        {
+          "move": "g8f6",
+          "text": "Black develops a knight with an attack on the queen. White has a stronger reply."
+        },
+        {
+          "move": "h5f7",
+          "text": "The queen checks from an adjacent square. The bishop guards the queen, so the king cannot capture it. There is no block and the queen covers e7. Checkmate!",
+          "question": "Can you find mate in one for White?",
+          "hint": "Before retreating the queen, look for checks."
+        }
+      ]
+    },
+    {
+      "title": "How can Black defend?",
+      "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3",
+      "intro": "Look at the same position from Black’s side. Can you chase the queen and prevent mate?",
+      "steps": [
+        {
+          "move": "g7g6",
+          "text": "The pawn attacks the queen and blocks the h5–f7 diagonal. The c6 knight still guards e5.",
+          "question": "Use a pawn to attack the queen and block its path to f7.",
+          "hint": "Find the only square between h5 and f7."
+        },
+        {
+          "move": "h5f3",
+          "text": "White renews the mate threat, now along the f-file."
+        },
+        {
+          "move": "g8f6",
+          "text": "Now the knight blocks the f-file. The same knight move failed in the previous chapter. What changed was the queen’s square.",
+          "question": "Which knight move blocks the queen’s path to f7 this time?",
+          "hint": "Consider the knight on g8."
+        }
+      ],
+      "flipped": true
+    }
+  ]
+}

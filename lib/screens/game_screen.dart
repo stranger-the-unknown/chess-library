@@ -125,11 +125,15 @@ class GameScreen extends StatefulWidget {
     this.initialWarning,
     this.startFlipped = false,
     this.startWithAnalysis = false,
+    this.initialTrial = const [],
     this.sequence,
   });
 
   /// Motor analizi açık başlasın (listede önceki oyundan taşınıyor).
   final bool startWithAnalysis;
+
+  /// A frozen engine line requested by a study screen, never saved as PGN.
+  final List<String> initialTrial;
 
   /// Kayıtlı oyunun PGN başlıkları (tarih, turnuva, puanlar); "PGN
   /// kopyala" bunları da yazıyor.
@@ -273,6 +277,9 @@ class _GameScreenState extends State<GameScreen> {
   bool get _freeBoard =>
       widget.mode == GameMode.analysis && !_replayMode;
 
+  bool get _canTryLine =>
+      widget.mode == GameMode.analysis && !_blindfold && !_recordingLocked;
+
   bool get _replayMode => widget.mode == GameMode.analysis && _loadedGame;
 
   /// Ekranda kayıtlı bir oyun mu okunuyor ([_loadInitialPosition] yükledi
@@ -335,8 +342,15 @@ class _GameScreenState extends State<GameScreen> {
     // iptal ediyor ve bu, aynı karede başlatılan isteği de düşürürdü.
     if (!_blindfold && widget.startWithAnalysis && widget.mode != GameMode.versusEngine) {
       _analysisOn = true;
-      _analysisDebounce =
-          Timer(const Duration(milliseconds: 700), _runAnalysis);
+      if (widget.initialTrial.isNotEmpty) {
+        _lineMoves.addAll(MoveEntry.fromUciList(widget.initialTrial, startFen: _game.fen));
+      }
+      if (_lineMoves.isEmpty) {
+        _analysisDebounce =
+            Timer(const Duration(milliseconds: 700), _runAnalysis);
+      } else {
+        _lineTimer = Timer(const Duration(milliseconds: 350), _playLineStep);
+      }
     }
     // Pencere kapatılırken (Windows) kaydedilmemiş hamle var mı diye
     // uygulama düzeyinde sorulabilsin.
@@ -455,7 +469,7 @@ class _GameScreenState extends State<GameScreen> {
   void _onBoardMove(engine.ChessMove move) {
     _stopAutoPlay();
     // Kayıtlı oyunda tahtaya oynamak oyunu değiştirmez, denemedir.
-    if (_replayMode) {
+    if (_replayMode || _explore.isNotEmpty) {
       _exploreMove(move);
       return;
     }
@@ -1267,6 +1281,7 @@ class _GameScreenState extends State<GameScreen> {
       _analysis = null;
       _evalScoreCp = null;
       _history.clear();
+      _explore.clear();
       _cursor = -1;
       _game = engine.ChessGame.fromFen(_startFen);
       _resultText = null;
@@ -2037,7 +2052,8 @@ class _GameScreenState extends State<GameScreen> {
             child: _blindfold && !_recordingLocked ? _peekButton() : _analysisOn ? _engineLine(scheme) : null,
           ),
           // Sonuç kartı ve deneme kartı aynı yerde (bkz. [_noticeSlot]).
-          if (_resultText != null || _replayMode || _explore.isNotEmpty)
+          if (_resultText != null || _replayMode || _explore.isNotEmpty ||
+              (_freeBoard && _analysisOn && !_blindfold))
             _noticeSlot(scheme),
           _controls(scheme),
         ],
@@ -2444,7 +2460,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _playLineStep() {
-    if (!mounted || !_analysisOn || !_replayMode || _lineMoves.isEmpty) return;
+    if (!mounted || !_analysisOn || !_canTryLine || _lineMoves.isEmpty) return;
     _lineTimer = null;
     if (ModalRoute.isCurrentOf(context) != true) return;
     final next = _lineMoves.removeFirst();
@@ -2461,7 +2477,7 @@ class _GameScreenState extends State<GameScreen> {
         count == null ||
         token != _analysisToken ||
         !_analysisOn ||
-        !_replayMode) {
+        !_canTryLine) {
       return;
     }
     _cancelLine();
@@ -2479,7 +2495,7 @@ class _GameScreenState extends State<GameScreen> {
     final text =
         analysis == null ? _formatScoreCp(score!) : _describeAnalysis(analysis);
 
-    final canTry = _replayMode &&
+    final canTry = _canTryLine &&
         analysis != null &&
         analysis.pvUci.isNotEmpty &&
         _game.moveFromUci(analysis.pvUci.first) != null;

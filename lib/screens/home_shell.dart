@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_strings.dart';
 import '../services/backup_service.dart';
-import '../services/settings_service.dart';
 import '../widgets/cursors.dart';
 import '../widgets/responsive.dart';
 import 'home_screen.dart';
@@ -20,16 +19,14 @@ import 'settings_screen.dart';
 /// Bunun tek istisnası yedekten geri yükleme: veri kökten değiştiği için
 /// sayfalar sıfırdan kurulur ([dataVersion]).
 class HomeShell extends StatefulWidget {
-  final int initialIndex;
-
-  const HomeShell({super.key, this.initialIndex = 0});
+  const HomeShell({super.key});
 
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends State<HomeShell> {
-  late int _index = widget.initialIndex;
+  int _index = 0;
 
   static const List<Widget> _pages = [
     HomeScreen(),
@@ -49,8 +46,6 @@ class _HomeShellState extends State<HomeShell> {
 
   void _select(int index) {
     setState(() => _index = index);
-    // Bir dahaki açılışta buradan (Ayarlar hariç; bkz. ayar).
-    SettingsService.instance.lastTab = index;
   }
 
   /// Geri tuşuna basıldığında uygulamadan çıkılacak mı?

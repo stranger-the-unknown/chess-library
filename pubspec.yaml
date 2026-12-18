@@ -1,7 +1,7 @@
 name: chess_pgn_reader
 description: PGN okuyucu, bulmaca kütüphanesi ve cihazda çalışan satranç motoru.
 publish_to: 'none'
-version: 11.2.0+59
+version: 11.3.0+60
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -32,6 +32,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sounds/
+    - assets/books/
     # Linux: sesleri sistemin komutu çalıyor (paplay/pw-play/aplay); MP3
     # her dağıtımda açılmıyor, aynı sesler WAV olarak.
     - assets/sounds/wav/

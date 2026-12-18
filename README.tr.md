@@ -78,6 +78,8 @@ oyuncu için bu hemen sırıtıyordu.
 
 ## Oyna
 
+Uygulama her yeni oturumda **Oyna** sekmesinde açılır. Arka plandan döndüğünde kaldığın ekran korunur.
+
 **Motora karşı oyna** — Rakibini seçersin: 800'den 2400'e dokuz puan
 seviyesinde **insan gibi oynayan Maia** ya da **Stockfish** (Uzman, Usta).
 Seçtiğin seviyenin nasıl oynadığı kısaca yazıyor. Eski sürümdeki
@@ -108,6 +110,20 @@ oynarsın; menüden tahtayı PNG olarak kaydedebilirsin.
 
 ---
 
+## İnteraktif kitaplar
+
+**Oyna → İnteraktif kitaplar** yolundan *f7 karesinin sırrı* kitabını aç.
+Bir hamleye dokunduğunda tahta ve açıklama birlikte değişir. Soruyu tahtada
+çözebilir, ipucu alabilir veya cevabı görebilirsin. Yan varyantı inceleyip
+geri döndüğünde ana hatta kaldığın yer korunur. Kitaplar ve okuma konumları
+tam yedeklemeye dahildir.
+
+Kendi kitabını üretmek için [örnek isteği](Kitap-Istegi-11.3.txt) düzenle.
+**Dosyadan ekle** ile JSON veya TXT dosyasını seç ya da **JSON yapıştır**
+düğmesini kullan. [Örnek kitap](assets/books/f7_tr.json) içindeki
+`sample-f7` kimliği uygulamaya ayrılmıştır. Uygulama hamlelerin geçerliliğini
+denetler. Yorumların doğruluğunu analiz tahtasında inceleyebilirsin.
+
 ## Tahta ekranı
 
 Taşları sürükleyerek ya da önce taşa, sonra hedef kareye dokunarak
@@ -125,8 +141,6 @@ gidersin; alttaki düğmelerle bir ileri, bir geri, başa ya da sona gidersin.
 yapıştır, pozisyonu düzenle ve **Bu konumdan motora karşı oyna** (tahtadaki
 konumdan, sıradaki tarafla). Kayıtlı bir oyunda desteklenen cihazlarda
 kayıt seçenekleri en üsttedir. Başa dönmek için ⏮ düğmesini kullan.
-
-Uygulama son açık bıraktığın sekmede açılır (Ayarlar hariç).
 
 **İşaretleme (fare ile)** — Bir kareye **sağ tıklamak** o kareyi işaretler;
 **sağ tuşu basılı tutup sürüklemek** iki kare arasına ok çizer. Aynı yere
@@ -575,8 +589,9 @@ silmeden önce yedek al.
 - **Körleme satranç** ile boş tahtada iki tarafa da hamle yapabilirsin.
   Konumu kontrol etmek için göz düğmesini basılı tut. Oyun menüsünden
   motora karşı oynarken de taşları gizleyebilirsin.
-- Kayıtlı oyunda motor satırına dokun. Seçtiğin hamleye kadar ilerle veya
-  **Tümünü oyna** ile varyantı dene. Asıl oyun değişmez.
+- Analiz tahtasında, kayıtlı oyunda veya açılış çalışmasında motor satırına
+  dokun. Seçtiğin hamleye kadar ilerle veya **Tümünü oyna** ile varyantı
+  dene. Asıl oyun ve alıştırma değişmez.
 - İki ad da varsa oyun menüsündeki **Oyuncu adlarını kopyala** komutu
   “Robert James Fischer - Boris Spassky” biçiminde bir başlık hazırlar.
 - Bulmacada FEN kopyalama ve analiz o anda gösterilen konumu kullanır.

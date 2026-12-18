@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.view.KeyEvent
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -30,6 +32,13 @@ class ChessActivity : FlutterActivity() {
     /** "prepare" isteğinin bekleyen cevabı (izin ve onay pencereleri). */
     private var pendingPrepare: MethodChannel.Result? = null
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in
+            listOf(KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_MUTE)
+        ) sounds?.volumeKey()
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
@@ -47,6 +56,7 @@ class ChessActivity : FlutterActivity() {
                 }
             }
 
+        volumeControlStream = AudioManager.STREAM_MUSIC
         val gameSounds = GameSounds(applicationContext)
         sounds = gameSounds
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, soundChannelName)

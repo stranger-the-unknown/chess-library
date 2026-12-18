@@ -310,7 +310,7 @@ class _ChessAppState extends State<ChessApp> {
           themeMode: mode,
           // Son açık sekmede açılıyor (10.14.0); geri tuşu yine önce
           // Oyna'ya dönüyor.
-          home: HomeShell(initialIndex: SettingsService.instance.lastTab),
+          home: const HomeShell(),
       // Masaüstünde bütün yazılar aynı oranda büyüyor, Linux'ta ayrıca
       // bütün arayüz sistemin ölçeği kadar; telefon ve tablet olduğu
       // gibi kalıyor (bkz. DesktopScale).

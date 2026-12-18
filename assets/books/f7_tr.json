@@ -1,0 +1,91 @@
+{
+  "format": "chess-library-book/1",
+  "id": "sample-f7",
+  "title": "f7 karesinin sırrı",
+  "author": "Chess Library",
+  "chapters": [
+    {
+      "title": "Filin baktığı kare",
+      "intro": "Başlangıç konumunda f7 piyonunu hangi siyah taşlar koruyor? Yalnızca şah. Şimdi beyaz filin o kareye nasıl ulaşabildiğini izleyelim.",
+      "steps": [
+        {
+          "move": "e2e4",
+          "text": "e4 piyonu merkezde yer kazandı. Arkasında açılan çaprazı f1’den başlayarak takip et."
+        },
+        {
+          "move": "e7e5",
+          "text": "Siyah da merkeze bir piyon getirdi. f7 piyonu hâlâ yalnızca şahın korumasında."
+        },
+        {
+          "move": "f1c4",
+          "text": "Fil c4’ten d5 ve e6 üzerinden f7’ye bakıyor. Şimdilik piyonu almak fili bir piyonla değiştirmek olur. İkinci bir saldırgana ihtiyacımız var.",
+          "question": "Beyazın filini tek hamlede f7’ye saldıracağı kareye götür.",
+          "hint": "f1’den başlayan çapraz ile f7’den sola inen çapraz nerede kesişiyor?",
+          "variation": {
+            "title": "Önce atı çıkarsak",
+            "intro": "Aynı konumda önce e5 piyonuna saldıran doğal gelişim hamlesini inceleyelim.",
+            "steps": [
+              {
+                "move": "g1f3",
+                "text": "At e5’e saldırırken kısa rok için de yer açtı."
+              },
+              {
+                "move": "b8c6",
+                "text": "Siyah e5’i savundu. Beyaz isterse şimdi filini c4’e çıkarabilir."
+              }
+            ]
+          }
+        },
+        {
+          "move": "b8c6",
+          "text": "At e5’i savunuyor ama f7’yi korumuyor."
+        },
+        {
+          "move": "d1h5",
+          "text": "Vezir h5’ten hem e5’e hem de f7’ye saldırıyor. f7’ye gelirse onu c4’teki fil koruyacak."
+        }
+      ]
+    },
+    {
+      "title": "Tehdidi gör",
+      "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3",
+      "intro": "Sıra siyahta. Beyaz vezirin yerini ve c4’teki filin baktığı kareyi aklında tut.",
+      "steps": [
+        {
+          "move": "g8f6",
+          "text": "Siyah atı geliştirdi ve vezire saldırdı. Beyazın daha kuvvetli bir cevabı var."
+        },
+        {
+          "move": "h5f7",
+          "text": "Vezir şahı çaprazdan sıkıştırıyor. Şah veziri alamaz çünkü c4’teki fil onu koruyor. Araya taş giremez. Boş olan e7 karesini de vezir tutuyor. Mat!",
+          "question": "Beyaz tek hamlede nasıl mat eder?",
+          "hint": "Saldırı altındaki veziri kaçırmadan önce şah çekebileceği karelere bak."
+        }
+      ]
+    },
+    {
+      "title": "Siyah nasıl savunur?",
+      "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3",
+      "intro": "Aynı konuma bu kez siyahın gözünden bakalım. Veziri kovalarken matı da önleyebilir misin?",
+      "steps": [
+        {
+          "move": "g7g6",
+          "text": "Piyon hem h5’teki vezire saldırıyor hem de h5–f7 çaprazını kesiyor. e5 piyonunu c6’daki at koruyor.",
+          "question": "Vezire bir piyonla saldır ve f7’ye giden yolu kapat.",
+          "hint": "h5 ile f7 arasındaki tek kareyi bul."
+        },
+        {
+          "move": "h5f3",
+          "text": "Beyaz vezir bu kez f dikeyinden aynı matı tehdit ediyor."
+        },
+        {
+          "move": "g8f6",
+          "text": "Şimdi at f dikeyini kapatıyor. Aynı at hamlesi bir önceki bölümde matı engelleyememişti. Farkı yaratan vezirin bulunduğu kare.",
+          "question": "Bu kez vezirle f7 arasına hangi at hamlesiyle girebilirsin?",
+          "hint": "g8’deki atın gidebileceği karelere bak."
+        }
+      ],
+      "flipped": true
+    }
+  ]
+}

@@ -17,6 +17,7 @@ import '../widgets/app_dialogs.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/engine_robot.dart';
 import 'board_editor_screen.dart';
+import 'books_screen.dart';
 import 'game_screen.dart';
 import 'pgn_import_screen.dart';
 import '../widgets/cursors.dart';
@@ -102,6 +103,17 @@ class HomeScreen extends StatelessWidget {
                   MaterialPageRoute(
                     builder: (_) => GameScreen(title: t('home.freeBoard')),
                   ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _card(
+                context,
+                icon: Icons.auto_stories_rounded,
+                title: t('books.title'),
+                subtitle: t('books.subtitle'),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const BooksScreen()),
                 ),
               ),
               const SizedBox(height: 12),

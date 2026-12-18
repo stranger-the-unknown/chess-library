@@ -106,6 +106,8 @@ class BackupService {
     // Liste kimliği → "oyuncunun gözünden oku" adı; yedekteki ad geçerli.
     'playlists_player_v1',
     'playlists_filters_v1',
+    'study_books_v1',
+    'study_book_places_v1',
   ];
 
   // -------------------------------------------------------------------

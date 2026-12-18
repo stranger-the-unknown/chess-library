@@ -3,6 +3,10 @@ package io.github.strangertheunknown.chesslibrary
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
+import android.media.AudioManager
+import java.io.File
+import java.io.FileInputStream
+import java.io.RandomAccessFile
 import android.util.Log
 import io.flutter.FlutterInjector
 
@@ -36,6 +40,11 @@ class GameSounds(private val context: Context) {
 
     /** Ses adı → SoundPool örnek kimliği. */
     private val samples = HashMap<String, Int>()
+    private val guarded = HashMap<Int, Int>()
+    private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private fun mediaLevel() = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+    private val transition = VolumeTransition(mediaLevel())
+    fun volumeKey() = transition.volumeKey()
 
     /**
      * Ses adı → çözülmüş PCM (16 bit, tek kanal, 44,1 kHz; WAV
@@ -79,8 +88,10 @@ class GameSounds(private val context: Context) {
                     start(sampleId)
                 }
             } else {
-                val name = samples.entries.firstOrNull { it.value == sampleId }?.key
-                failed[name ?: "#$sampleId"] = status
+                // An optional padded copy may fail independently. The original
+                // remains ready and must still be usable.
+                val name = nameOf(sampleId) ?: return@setOnLoadCompleteListener
+                failed[name] = status
                 Log.w(TAG, "çözülemedi: $name (durum $status)")
             }
         }
@@ -109,8 +120,40 @@ class GameSounds(private val context: Context) {
                 missing.add(name)
             }
         }
+        loadGuardedCopies()
         Log.i(TAG, "yüklendi: ${samples.size}, açılamayan: ${missing.size}")
         return missing
+    }
+
+    // SoundPool takes a duplicate of the file descriptor on load. Pack
+    // the copies into one temporary file, never opening files at move time.
+    private fun loadGuardedCopies() {
+        if (guarded.isNotEmpty()) return
+        try {
+            val file = File.createTempFile("move-onset", ".wav", context.cacheDir)
+            try {
+                val slices = mutableListOf<Triple<Int, Long, Long>>()
+                RandomAccessFile(file, "rw").use { out ->
+                    for ((name, id) in samples) {
+                        val wav = VolumeTransition.guardedWav(pcm[name] ?: continue)
+                        val offset = out.filePointer
+                        out.write(wav)
+                        slices.add(Triple(id, offset, wav.size.toLong()))
+                    }
+                }
+                // Each asynchronous decoder gets an independent file position.
+                for ((id, offset, length) in slices) {
+                    FileInputStream(file).use { input ->
+                        val copy = pool.load(input.fd, offset, length, 1)
+                        if (copy != 0) guarded[id] = copy
+                    }
+                }
+            } finally {
+                file.delete()
+            }
+        } catch (error: Exception) {
+            Log.w(TAG, "Yumuşak başlangıç yüklenemedi", error)
+        }
     }
 
     /** Sesi çalar. Ses yoksa ya da çözülemediyse false. */
@@ -136,7 +179,9 @@ class GameSounds(private val context: Context) {
             pool.stop(cinematicStream)
             cinematicStream = 0
         }
-        val stream = pool.play(sample, 1f, 1f, 1, 0, 1f)
+        val copy = if (transition.changed(mediaLevel())) guarded[sample] else null
+        val selected = if (copy != null && copy in ready) copy else sample
+        val stream = pool.play(selected, 1f, 1f, 1, 0, 1f)
         if (stream == 0) {
             Log.w(TAG, "çalınamadı: örnek $sample")
             return false

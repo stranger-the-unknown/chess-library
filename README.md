@@ -81,6 +81,8 @@ lower-rated player this stood out at once.
 
 ## Play
 
+A new session starts on **Play**. Returning to a running session keeps your place.
+
 **Play the engine** — Pick your opponent: the **human-like Maia** at
 one of nine ratings from 800 to 2400, or **Stockfish** (Expert, Master).
 Each level says briefly how it plays. The level you had chosen in an
@@ -113,6 +115,19 @@ PNG.
 
 ---
 
+## Interactive books
+
+Open **Play → Interactive books** and choose the sample. Tap a move to
+synchronize the board and commentary. Answer questions on the board, ask for
+a hint or reveal the move. Returning from a variation restores the main line.
+Full backups include imported books and reading positions.
+
+Choose **Import file** for JSON or TXT, or use **Paste JSON**.
+Follow the [sample book](assets/books/f7_en.json) with a unique lowercase
+ID other than `sample-f7`. Each step contains a UCI move and its explanation.
+Questions precede the move. A variation begins immediately before the move
+it replaces. The reader validates moves. Use analysis to check the commentary.
+
 ## The board screen
 
 Move a piece by dragging it, or by tapping the piece and then the target
@@ -131,8 +146,6 @@ the buttons below step back and forward, or jump to the start or the end.
 paste FEN, edit the position, and **Play the engine from here** (from the
 position on the board, with the side to move). In a saved game, recording options
 appear at the top on supported devices. Use ⏮ to go back to the start.
-
-The app opens on the tab you left it on (except Settings).
 
 **Marks and arrows (mouse)** — **Right-click** a square to mark it;
 **hold the right button and drag** to draw an arrow between two squares.
@@ -600,8 +613,9 @@ to keep them: take a backup before you uninstall.
 - Start **Blindfold chess** to play both sides on an empty board. Hold
   the eye control to check the position. You can also hide the pieces
   from the game menu when playing against the engine.
-- In a saved game, tap the engine line to try a variation up to a selected
-  move or play the entire line. The game itself stays unchanged.
+- On an analysis board, in a saved game or during opening study, tap the
+  engine line to try a variation up to a selected move or play the entire
+  line. The original game and exercise stay unchanged.
 - If both names are available, **Copy player names** in the game menu
   produces a title such as “Robert James Fischer - Boris Spassky”.
 - Copying FEN or opening analysis from a puzzle uses the displayed

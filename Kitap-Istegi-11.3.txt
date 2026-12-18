@@ -1,0 +1,19 @@
+Konu: [ör. İtalyan Açılışı’nda siyahın kısa rok öncesi dikkat etmesi gerekenler]
+Seviyem: [ör. 1400 Lichess rapid]
+Hedefim: [ör. Rakip f7 karesine saldırdığında savunma hamlesini kendim bulmak]
+Uzunluk: [ör. 3 kısa bölüm, bölüm başına 1 soru ve 1 yan varyant]
+
+Bana bu hedefe yönelik özgün, Türkçe, etkileşimli bir satranç kitabı hazırla. Sadece geçerli UTF-8 JSON çıktısı ver. Markdown veya ek açıklama yazma. Kitabı Chess Library uygulamasına aktaracağım.
+
+Her bölümü somut bir karar etrafında kur. Hamlelerden önce konumu tanıt. Hamleden sonra hamlenin fikrini ve rakibin planını sade bir dille anlat. Alıştırmada önce soruyu sor, cevabı sonraki açıklamaya sakla. Tek bir hedef hamle seç, başka doğru çözümler varsa bunu açıklamada belirt. Yan varyantta doğal bir alternatifin sonucunu göster. Daha önce çözülmemiş soruların yanıtını başlıkta veya ipucunda verme.
+
+Biçim kuralları
+- format tam olarak "chess-library-book/1" olmalı. Kitap için benzersiz bir id üret. İlk karakter küçük Latin harfi veya rakam olmalı. Devamında bunlara ek olarak - ve _ kullanabilirsin. En çok 80 karakter. "sample-f7" ayrılmıştır.
+- Kitapta title ve chapters zorunlu, author isteğe bağlı. Her bölümde title, intro ve steps bulunmalı. Standart başlangıçtan başlıyorsa fen alanını ekleme. Özel konumda altı alanı da içeren geçerli FEN kullan. Siyah taraftan bakmak için flipped değerini true yap. Sırayı FEN belirler.
+- Her adım tek bir yarım hamledir. move alanında küçük harfli UCI kullan (e2e4, e1g1, a7a8q). text hamle sonrasında gösterilir. Hamle bir soruysa question ve isteğe bağlı hint hamleden önce gösterilir. Boş metin kullanma.
+- Bir adıma isteğe bağlı tek bir variation ekleyebilirsin. Bu nesnede title, intro, steps bulunur. Yan kol, bağlandığı adım oynanmadan ÖNCE başlar. Ana hamlenin yerine aynı tarafın alternatif hamlesiyle başla. Yan kol içinde fen veya başka variation kullanma.
+- Her bölümde ve her yan kolda 1–500 adım olmalı. Kitapta en fazla 200 bölüm, yan kollar dahil toplam 5000 adım ve 2 MiB veri olabilir. Başlık ve yazar en fazla 160, açıklama başına en fazla 16000 karakter kullan.
+- Çıktıyı vermeden önce her ana ve yan hattı kendi başlangıç konumundan oynatarak doğrula. Mat iddialarını ve açıklamaların konumla uyumunu kontrol et. Emin olmadığın örnekleri çıkar.
+
+Kısa biçim örneği (yeni kitabın içeriğini yukarıdaki konuya göre yaz)
+{"format":"chess-library-book/1","id":"merkez-dersi","title":"Merkez mücadelesi","chapters":[{"title":"İlk karar","intro":"Beyazın iki merkez karesini nasıl etkileyebileceğine bak.","steps":[{"move":"e2e4","question":"Şahın önündeki piyonu iki kare sürerek merkeze yerleşebilir misin?","hint":"Bu hamle f1 filinin yolunu da açar.","text":"Piyon e4’ü tutar ve d5’i kontrol eder.","variation":{"title":"Diğer merkez piyonu","intro":"Aynı konumda d piyonunu deneyelim.","steps":[{"move":"d2d4","text":"Piyon şimdi d4’te ve e5’i kontrol ediyor."}]}},{"move":"e7e5","text":"Siyah e5’e yerleşerek d4’ü kontrol ediyor."}]}]}

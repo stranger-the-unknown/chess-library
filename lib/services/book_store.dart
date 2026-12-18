@@ -1,0 +1,87 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import '../models/study_book.dart';
+import 'app_store.dart';
+
+/// Book contents and locations are separate so turning a page never
+/// rewrites a whole library. No persistent cache across backup restores.
+class BookStore {
+  static const books = 'study_books_v1';
+  static const places = 'study_book_places_v1';
+  static const demoId = 'sample-f7';
+  static Future<void>? _pending;
+
+  static Future<Map<String, dynamic>> _map(String key) async {
+    final raw = await AppStore.instance.getString(key);
+    if (raw == null) return {};
+    final data = jsonDecode(raw);
+    if (data is! Map<String, dynamic>) throw FormatException(key);
+    return data;
+  }
+
+  static Future<void> _edit(String key, String id, Object? value) {
+    final job = (_pending ?? Future<void>.value()).then((_) async {
+      final map = await _map(key);
+      if (value == null) {
+        if (!map.containsKey(id)) return;
+        map.remove(id);
+      } else {
+        map[id] = value;
+      }
+      final ok = map.isEmpty
+          ? await AppStore.instance.remove(key)
+          : await AppStore.instance.setString(key, jsonEncode(map));
+      if (!ok) throw StateError(key);
+    });
+    final pending = job.catchError((Object _) {});
+    _pending = pending;
+    pending.then((_) {
+      if (identical(_pending, pending)) _pending = null;
+    });
+    return job;
+  }
+
+  static Future<Map<String, dynamic>> catalog() async {
+    await _pending;
+    return _map(books);
+  }
+
+  static Future<StudyBook> validate(String raw) async {
+    // Validate moves away from the UI thread for book-sized files.
+    if (raw.length < 4096) return StudyBook.parse(raw);
+    return compute(StudyBook.parse, raw);
+  }
+
+  static Future<void> save(StudyBook book, String raw) async {
+    if (book.id == demoId) throw const FormatException('id');
+    await _edit(books, book.id, {
+      'title': book.title,
+      'author': book.author,
+      'count': book.chapters.length,
+      'source': raw
+    });
+    await _edit(places, book.id, null);
+  }
+
+  static Future<void> remove(String id) async {
+    await _edit(books, id, null);
+    await _edit(places, id, null);
+  }
+
+  static Future<void> mark(String id, int chapter, int ply) =>
+      _edit(places, id, [chapter, ply]);
+
+  static Future<(int, int)> location(StudyBook book) async {
+    await _pending;
+    final place = (await _map(places))[book.id];
+    if (place case [int chapter, int ply]) {
+      if (chapter >= 0 &&
+          chapter < book.chapters.length &&
+          ply >= 0 &&
+          ply <= book.chapters[chapter].steps.length) {
+        return (chapter, ply);
+      }
+    }
+    return (0, 0);
+  }
+}

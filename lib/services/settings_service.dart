@@ -168,7 +168,6 @@ class SettingsService extends ChangeNotifier {
   // seçtiyse bir dahaki sefere o geliyor.
   bool _openingPractice = false;
   String? _lastSaveList;
-  int _lastTab = 0;
 
   /// Açılışlarda ve oyunlarda "İzle"nin hızı; ikisi ayrı ayar.
   WatchSpeed _openingWatchSpeed = WatchSpeed.normal;
@@ -373,7 +372,6 @@ class SettingsService extends ChangeNotifier {
     _resultAtEnd = _bool(prefs, 'resultAtEnd') ?? true;
     _openingPractice = _bool(prefs, 'openingPractice') ?? false;
     _lastSaveList = _string(prefs, 'lastSaveList');
-    _lastTab = (_int(prefs, 'lastTab') ?? 0).clamp(0, 3);
     _openingWatchSpeed = _watchSpeed(_int(prefs, 'openingWatchSpeed'));
     _gameWatchSpeed = _watchSpeed(_int(prefs, 'gameWatchSpeed'));
     notifyListeners();
@@ -669,14 +667,6 @@ class SettingsService extends ChangeNotifier {
     _set('lastSaveList', value);
   }
 
-  /// Uygulama son açık sekmede açılıyor (Ayarlar hariç: 0–3).
-  int get lastTab => _lastTab;
-  set lastTab(int value) {
-    if (value < 0 || value > 3 || _lastTab == value) return;
-    _lastTab = value;
-    _set('lastTab', value);
-  }
-
   set engineColor(int value) {
     _engineColor = value.clamp(0, 2);
     _set('engineColor', _engineColor);
@@ -710,7 +700,7 @@ class SettingsService extends ChangeNotifier {
 ///
 /// Tek kaynak burasıdır; `pubspec.yaml` ile aynı olduğu testle denetlenir.
 /// Hakkında bölümünde ve yedek dosyasının başlığında görünür.
-const String appVersionName = '11.2';
+const String appVersionName = '11.3';
 
 class BoardAssets {
   BoardAssets._();

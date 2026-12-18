@@ -17,6 +17,7 @@ import '../../widgets/app_dialogs.dart';
 import '../../models/move_entry.dart';
 import '../../widgets/chess_board_widget.dart';
 import '../../widgets/fullscreen_board.dart';
+import '../../widgets/engine_line_picker.dart';
 import '../../widgets/move_list.dart';
 import '../../widgets/recording_frame.dart';
 import '../../widgets/watch_speed_button.dart';
@@ -307,9 +308,32 @@ class _StudyViewState extends State<_StudyView> {
     return '$evaluation  ·  ${san.isEmpty ? "—" : san.join(" ")}';
   }
 
+  // Run the trial on a separate board so it cannot advance the exercise
+  // or mark a variation as learned.
+  Future<void> _tryEngineLine(SearchResult result) async {
+    final fen = _game.fen;
+    final token = _analysisToken;
+    final moves = MoveEntry.fromUciList(result.pvUci, startFen: fen);
+    if (moves.isEmpty) return;
+    final count = await chooseLineLength(context, _game, moves);
+    if (!mounted || count == null || !_analysisOn ||
+        token != _analysisToken || _game.fen != fen) {
+      return;
+    }
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => GameScreen(
+      startFen: fen,
+      startFlipped: _flipped,
+      startWithAnalysis: true,
+      initialTrial: moves.take(count).map((m) => m.uci).toList(),
+      title: widget.opening.variation,
+    )));
+  }
+
   Widget _engineLine(ColorScheme scheme, {bool panel = false}) {
     final analysis = _analysis;
-    return Container(
+    final canTry = analysis != null && analysis.pvUci.isNotEmpty &&
+        _game.moveFromUci(analysis.pvUci.first) != null;
+    final strip = Container(
       width: double.infinity,
       margin: panel
           ? const EdgeInsets.fromLTRB(12, 8, 12, 0)
@@ -345,7 +369,17 @@ class _StudyViewState extends State<_StudyView> {
                     style: const TextStyle(fontSize: 14, height: 1.25),
                   ),
           ),
+          if (canTry) Icon(Icons.playlist_play_rounded, color: scheme.primary),
         ],
+      ),
+    );
+    if (!canTry) return strip;
+    return Tooltip(
+      message: t('studio.line'),
+      child: InkWell(
+        key: const Key('try-engine-line'),
+        onTap: () => _tryEngineLine(analysis),
+        child: strip,
       ),
     );
   }

@@ -603,24 +603,25 @@ void main() {
       expect(name, startsWith(t('game.defaultGameName', {'date': ''}).trim()));
     });
 
-    testWidgets('uygulama son açık sekmede açılıyor (Ayarlar hariç)',
+    testWidgets('eski sekme kaydı olsa da yeni oturum Oyna ile açılır',
         (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(480, 1000);
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(const MaterialApp(home: HomeShell()));
-      await _wait(tester, 400);
-      await tester.tap(find.text(t('nav.lists')));
-      await _wait(tester, 400);
-      expect(SettingsService.instance.lastTab, 3);
-      await tester.tap(find.text(t('nav.settings')));
-      await _wait(tester, 400);
-      expect(SettingsService.instance.lastTab, 3,
-          reason: 'uygulama Ayarlar\'da açılmasın');
-      await SettingsService.instance.load();
-      expect(SettingsService.instance.lastTab, 3, reason: 'diske yazıldı');
-      await tester.pumpWidget(const SizedBox());
-      await _wait(tester, 500);
+      for (final index in [1, 2, 3]) {
+        SharedPreferences.setMockInitialValues({'lastTab': index});
+        await SettingsService.instance.load();
+        await tester.pumpWidget(const MaterialApp(home: HomeShell()));
+        await _wait(tester, 400);
+        final bar = find.byType(NavigationBar);
+        expect(tester.widget<NavigationBar>(bar).selectedIndex, 0);
+        final key = ['nav.play','nav.puzzles','nav.openings','nav.lists'][index];
+        await tester.tap(find.text(t(key)));
+        await _wait(tester, 400);
+        expect(tester.widget<NavigationBar>(bar).selectedIndex, index);
+        await tester.pumpWidget(const SizedBox());
+        await _wait(tester, 500);
+      }
     });
   });
 
