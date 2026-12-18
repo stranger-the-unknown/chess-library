@@ -36,112 +36,112 @@ class HomeScreen extends StatelessWidget {
   static math.Random random = math.Random.secure();
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(child: LayoutBuilder(builder: _menu)),
+      );
 
-    return Scaffold(
-      body: SafeArea(
-        child: ContentInset(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-          builder: (context, padding) => ListView(
-            padding: padding,
+  Widget _menu(BuildContext context, BoxConstraints bounds) {
+    final scheme = Theme.of(context).colorScheme;
+    // Sistem çubukları ve alt menü çıktıktan sonra kalan yüksekliğe göre
+    // yalnızca boşlukları ayarla. Gerekirse tüm açıklamalarla kaydırılabilir.
+    final scale = MediaQuery.textScalerOf(context).scale(15) / 15;
+    final height = bounds.maxHeight / math.max(1.0, scale);
+    final room = ((height - 560) / 140).clamp(0.0, 1.0);
+    final narrow = bounds.maxWidth < 375;
+    final gap = SizedBox(height: 8 + 4 * room);
+    final cardPadding = EdgeInsets.symmetric(
+        horizontal: narrow ? 12 : 16, vertical: 8 + 8 * room);
+
+    return ContentInset(
+      padding: EdgeInsets.symmetric(
+          horizontal: narrow ? 16 : 20, vertical: 12 + 12 * room),
+      builder: (context, padding) => ListView(
+        padding: padding,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  _logo(scheme),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t('app.title'),
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.4,
-                            color: scheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          t('app.subtitle'),
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.3,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
+              _logo(scheme),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t('app.title'),
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: scheme.onSurface,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 28),
-              _primaryCard(
-                context,
-                title: t('home.playEngine'),
-                subtitle: t('home.playEngineSub'),
-                onTap: () => _startEngineGame(context),
-              ),
-              const SizedBox(height: 12),
-              _card(
-                context,
-                icon: Icons.content_paste_rounded,
-                title: t('home.loadPgn'),
-                subtitle: t('home.loadPgnSub'),
-                onTap: () => _loadPgn(context),
-              ),
-              const SizedBox(height: 12),
-              _card(
-                context,
-                icon: Icons.grid_on_rounded,
-                title: t('home.freeBoard'),
-                subtitle: t('home.freeBoardSub'),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => GameScreen(title: t('home.freeBoard')),
-                  ),
+                    const SizedBox(height: 2),
+                    Text(
+                      t('app.subtitle'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.3,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 12),
-              _card(
-                context,
-                icon: Icons.auto_stories_rounded,
-                title: t('books.title'),
-                subtitle: t('books.subtitle'),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const BooksScreen()),
-                ),
-              ),
-              const SizedBox(height: 12),
-              _card(
-                context,
-                icon: Icons.visibility_off_outlined,
-                title: t('studio.blind'),
-                subtitle: t('studio.blindSub'),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => GameScreen(
-                            title: t('studio.blind'),
-                            startBlindfold: true,
-                          )),
-                ),
-              ),
-              const SizedBox(height: 12),
-              _card(
-                context,
-                icon: Icons.dashboard_customize_outlined,
-                title: t('home.setup'),
-                subtitle: t('home.setupSub'),
-                onTap: () => _openEditor(context),
               ),
             ],
           ),
-        ),
+          SizedBox(height: 12 + 16 * room),
+          _primaryCard(
+            context,
+            compact: height < 610 || narrow,
+            title: t('home.playEngine'),
+            subtitle: t('home.playEngineSub'),
+            onTap: () => _startEngineGame(context),
+          ),
+          gap,
+          _card(
+            context,
+            padding: cardPadding,
+            icon: Icons.content_paste_rounded,
+            title: t('home.loadPgn'),
+            subtitle: t('home.loadPgnSub'),
+            onTap: () => _loadPgn(context),
+          ),
+          gap,
+          _card(
+            context,
+            padding: cardPadding,
+            icon: Icons.grid_on_rounded,
+            title: t('home.freeBoard'),
+            subtitle: t('home.freeBoardSub'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => GameScreen(title: t('home.freeBoard')),
+              ),
+            ),
+          ),
+          gap,
+          _card(
+            context,
+            padding: cardPadding,
+            icon: Icons.auto_stories_rounded,
+            title: t('books.title'),
+            subtitle: t('books.subtitle'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const BooksScreen()),
+            ),
+          ),
+          gap,
+          _card(
+            context,
+            padding: cardPadding,
+            icon: Icons.dashboard_customize_outlined,
+            title: t('home.setup'),
+            subtitle: t('home.setupSub'),
+            onTap: () => _openEditor(context),
+          ),
+        ],
       ),
     );
   }
@@ -152,6 +152,7 @@ class HomeScreen extends StatelessWidget {
 
   Widget _primaryCard(
     BuildContext context, {
+    required bool compact,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
@@ -174,7 +175,9 @@ class HomeScreen extends StatelessWidget {
               painter: EngineRobot(scheme.primary),
             ))),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 10, 18),
+              padding: compact
+                  ? const EdgeInsets.fromLTRB(16, 12, 10, 12)
+                  : const EdgeInsets.fromLTRB(20, 20, 10, 18),
               child: FractionallySizedBox(
                 widthFactor: .63,
                 alignment: Alignment.centerLeft,
@@ -194,7 +197,7 @@ class HomeScreen extends StatelessWidget {
                             color: Color(0xFFDFE5EA),
                             fontSize: 12.5,
                             height: 1.35)),
-                    const SizedBox(height: 14),
+                    SizedBox(height: compact ? 8 : 14),
                     const DecoratedBox(
                       decoration: ShapeDecoration(
                           color: Color(0xFFFFD790), shape: StadiumBorder()),
@@ -216,6 +219,7 @@ class HomeScreen extends StatelessWidget {
 
   Widget _card(
     BuildContext context, {
+    required EdgeInsets padding,
     required IconData icon,
     required String title,
     required String subtitle,
@@ -230,7 +234,7 @@ class HomeScreen extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: padding,
           child: Row(
             children: [
               Container(

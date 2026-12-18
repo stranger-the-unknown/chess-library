@@ -609,9 +609,9 @@ silmeden önce yedek al.
   **Taş alma düelloları** her taş için farklı bir sahne gösterir. Bu seçeneği
   kapatırsan yürüyüşler devam eder. Hamle animasyonlarını kapatırsan ikisi
   de durur. Açılış, bulmaca ve ekran kaydı aynı ayarları kullanır.
-- **Körleme satranç** ile boş tahtada iki tarafa da hamle yapabilirsin.
-  Konumu kontrol etmek için göz düğmesini basılı tut. Oyun menüsünden
-  motora karşı oynarken de taşları gizleyebilirsin.
+- **Oyna → Serbest tahta → ⋮ → Körleme satranç** yoluyla taşları gizleyip
+  iki tarafı da oynayabilirsin. Konumu kontrol etmek için göz düğmesini
+  basılı tut. Motora karşı oynarken de aynı menüden taşları gizleyebilirsin.
 - Analiz tahtasında, kayıtlı oyunda veya açılış çalışmasında motor satırına
   dokun. Seçtiğin hamleye kadar ilerle veya **Tümünü oyna** ile varyantı
   dene. Asıl oyun ve alıştırma değişmez.

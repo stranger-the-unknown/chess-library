@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +9,8 @@ import 'package:chess_pgn_reader/screens/game_screen.dart';
 import 'package:chess_pgn_reader/services/settings_service.dart';
 import 'package:chess_pgn_reader/widgets/responsive.dart';
 
+import 'roboto_test_helper.dart';
+
 /// 10.6.0: oyun ekranında oyuncu adları üç noktaya düşmüyor.
 ///
 /// Ad ile alınan taşlar şeridi satırı yarı yarıya paylaşıyordu (ad
@@ -18,23 +18,6 @@ import 'package:chess_pgn_reader/widgets/responsive.dart';
 /// satırın en fazla yarısını alabiliyordu: listede tamamı görünen ad oyun
 /// ekranına girince kırpılıyordu. Artık önce ad yerleşiyor, şerit kalan
 /// yere sığıyor (zaten küçülerek sığabiliyor).
-
-/// Android'in yazı tipi (Roboto) Flutter'ın önbelleğinden.
-///
-/// Test ortamının varsayılan yazı tipi her harfi kare çiziyor; adlar
-/// gerçekte olduğundan çok daha geniş ölçülür ve "telefonda sığıyor mu"
-/// sorusu anlamsızlaşır.
-Future<void> _loadRoboto() async {
-  final root = Platform.environment['FLUTTER_ROOT'];
-  if (root == null) return;
-  final dir = '$root/bin/cache/artifacts/material_fonts';
-  final loader = FontLoader('Roboto');
-  for (final file in ['Roboto-Regular.ttf', 'Roboto-Bold.ttf']) {
-    final bytes = File('$dir/$file').readAsBytesSync();
-    loader.addFont(Future.value(ByteData.sublistView(bytes)));
-  }
-  await loader.load();
-}
 
 /// Veri tabanlarından gelen PGN'lerde görülen türden uzun bir ad.
 const _uzun = 'Nepomniachtchi, Ian Alexandrovich (RUS)';
@@ -99,7 +82,7 @@ const _takasli = [
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(_loadRoboto);
+  setUpAll(loadRoboto);
 
   setUp(() async {
     _silencePlugins();

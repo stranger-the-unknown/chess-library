@@ -10,6 +10,7 @@ import 'package:chess_pgn_reader/models/opening.dart';
 import 'package:chess_pgn_reader/screens/openings/opening_study_screen.dart';
 import 'package:chess_pgn_reader/models/video_title.dart';
 import 'package:chess_pgn_reader/screens/game_screen.dart';
+import 'package:chess_pgn_reader/screens/home_screen.dart';
 import 'package:chess_pgn_reader/screens/puzzles/puzzle_solve_screen.dart';
 import 'package:chess_pgn_reader/services/engine/search_result.dart';
 import 'package:chess_pgn_reader/services/settings_service.dart';
@@ -651,6 +652,18 @@ void main() {
     settings.duels = false;
     expect(settings.moveDelay('exd5', pace), pace);
     await tester.pump();
+  });
+
+  testWidgets('Free board still offers blindfold chess in its menu',
+      (tester) async {
+    await open(tester, const HomeScreen());
+    await tester.tap(find.text(t('home.freeBoard')));
+    await tester.pumpAndSettle();
+    await menu(tester, 'studio.blind');
+    expect(find.text(t('studio.peek')), findsOneWidget);
+    await tester.tap(find.byTooltip(t('studio.show')));
+    await tester.pumpAndSettle();
+    expect(find.text(t('studio.peek')), findsNothing);
   });
 
   testWidgets(

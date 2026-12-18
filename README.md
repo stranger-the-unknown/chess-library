@@ -635,9 +635,9 @@ to keep them: take a backup before you uninstall.
   for each attacker. Switch it off to keep just the board movement, or turn
   off move animations to stop both. Openings, puzzles and recordings follow
   the same settings.
-- Start **Blindfold chess** to play both sides on an empty board. Hold
-  the eye control to check the position. You can also hide the pieces
-  from the game menu when playing against the engine.
+- Choose **Play → Free board → ⋮ → Blindfold chess** to hide the pieces
+  and play both sides. Hold the eye control to check the position.
+  The same menu is available when playing against the engine.
 - On an analysis board, in a saved game or during opening study, tap the
   engine line to try a variation up to a selected move or play the entire
   line. The original game and exercise stay unchanged.
