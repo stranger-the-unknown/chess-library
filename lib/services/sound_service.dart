@@ -179,7 +179,7 @@ class SoundService {
   @visibleForTesting
   void Function(String name)? debugOnPlay;
 
-  Future<void> play(String name) async {
+  Future<void> play(String name, {bool watching2d = false}) async {
     if (!SettingsService.instance.soundEnabled) return;
     debugOnPlay?.call(name);
     if (useSystemPlayer) {
@@ -187,7 +187,7 @@ class SoundService {
       return;
     }
     if (useSoundPool) {
-      await AndroidSound.instance.play(name, _names);
+      await AndroidSound.instance.play(name, _names, watching2d: watching2d);
       return;
     }
 
@@ -239,9 +239,12 @@ class SoundService {
     bool gameOver = false,
     bool opponent = false,
     String? boardCue,
+    bool watching2d = false,
   }) {
+    void cue(String name) => play(name, watching2d: watching2d);
+
     if (gameOver) {
-      play(gameEnd);
+      cue(gameEnd);
       _vibrate(strong: true);
       return;
     }
@@ -249,25 +252,25 @@ class SoundService {
     // now and let the board play the check at contact. Without a duel,
     // play the combined cue immediately. Mate keeps its end-of-game cue.
     if (isCapture && boardCue != null && isCheck) {
-      play(boardCue == _take ? _captureCheck : boardCue);
+      cue(boardCue == _take ? _captureCheck : boardCue);
       _vibrate(strong: true);
       return;
     }
     if (isCheck) {
-      play(check);
+      cue(check);
       _vibrate(strong: true);
       return;
     }
     if (isPromotion) {
-      play(promote);
+      cue(promote);
     } else if (isCastle) {
-      play(castle);
+      cue(castle);
     } else if (boardCue != null) {
-      play(boardCue);
+      cue(boardCue);
     } else if (isCapture) {
-      play(capture);
+      cue(capture);
     } else {
-      play(opponent ? moveOpponent : moveSelf);
+      cue(opponent ? moveOpponent : moveSelf);
     }
     _vibrate();
   }
@@ -278,10 +281,12 @@ class SoundService {
     bool opponent = false,
     bool hidden = false,
     bool animate = true,
+    bool watching2d = false,
   }) {
     final settings = SettingsService.instance;
     san = san.trim().replaceFirst(_annotations, '');
     playMoveSound(
+      watching2d: watching2d && !settings.cinematic,
       boardCue: settings.cinematic && !hidden
           ? _cinematicCue(settings, san, animate)
           : null,
@@ -395,8 +400,8 @@ class SoundService {
 
   void playGameStart() => play(gameStart);
 
-  void playGameEnd() {
-    play(gameEnd);
+  void playGameEnd({bool watching2d = false}) {
+    play(gameEnd, watching2d: watching2d);
     _vibrate(strong: true);
   }
 

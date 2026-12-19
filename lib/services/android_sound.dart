@@ -47,10 +47,14 @@ class AndroidSound {
     }
   }
 
-  Future<void> play(String name, List<String> names) async {
+  Future<void> play(String name, List<String> names,
+      {bool watching2d = false}) async {
     await init(names);
     try {
-      final played = await channel.invokeMethod<bool>('play', {'name': name});
+      final played = await channel.invokeMethod<bool>('play', {
+        'name': name,
+        if (watching2d) 'watching2d': true,
+      });
       // Çözülemeyen ses yükleme bittikten sonra anlaşılıyor; ayarlarda
       // görünsün diye listeyi tazele.
       if (played == false) await _refreshFailures();

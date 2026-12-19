@@ -803,11 +803,16 @@ class _GameScreenState extends State<GameScreen> {
     final gameOver =
         replay ? (_game.isCheckmate || _game.isStalemate) : result != null;
 
+    final watching2d =
+        replay && _autoPlaying && !SettingsService.instance.cinematic;
     if (gameOver) {
-      SoundService.instance.playGameEnd();
+      SoundService.instance.playGameEnd(watching2d: watching2d);
     } else {
       SoundService.instance.playForSan(entry.san,
-          opponent: opponent, hidden: _hidden, animate: _animateBoard);
+          opponent: opponent,
+          hidden: _hidden,
+          animate: _animateBoard,
+          watching2d: watching2d);
     }
 
     // Oyun sürerken ekran açık kalsın, bitince bıraksın.

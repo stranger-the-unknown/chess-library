@@ -41,6 +41,7 @@ class GameSounds(private val context: Context) {
     /** Ses adı → SoundPool örnek kimliği. */
     private val samples = HashMap<String, Int>()
     private val guarded = HashMap<Int, Int>()
+    private val watch = HashMap<Int, Int>()
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private fun mediaLevel() = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
     private val transition = VolumeTransition(mediaLevel())
@@ -76,16 +77,17 @@ class GameSounds(private val context: Context) {
      * Hazır olmadan çalınması istenen örnek: hazır olunca çalınıyor.
      * Uygulama açılır açılmaz yapılan ilk hamlenin sesi yutulmasın.
      */
-    private var pending: Int? = null
+    private var pending: Pair<Int, Boolean>? = null
     private var cinematicStream = 0
 
     init {
         pool.setOnLoadCompleteListener { _, sampleId, status ->
             if (status == 0) {
                 ready.add(sampleId)
-                if (pending == sampleId) {
+                val request = pending
+                if (request != null && request.first == sampleId) {
                     pending = null
-                    start(sampleId)
+                    start(sampleId, request.second)
                 }
             } else {
                 // An optional padded copy may fail independently. The original
@@ -120,22 +122,27 @@ class GameSounds(private val context: Context) {
                 missing.add(name)
             }
         }
-        loadGuardedCopies()
+        loadCopies(guarded, samples, VolumeTransition::guardedWav)
+        loadCopies(watch, samples.filterKeys { it in WATCH_CUES }, VolumeTransition::watchWav)
         Log.i(TAG, "yüklendi: ${samples.size}, açılamayan: ${missing.size}")
         return missing
     }
 
     // SoundPool takes a duplicate of the file descriptor on load. Pack
     // the copies into one temporary file, never opening files at move time.
-    private fun loadGuardedCopies() {
-        if (guarded.isNotEmpty()) return
+    private fun loadCopies(
+        copies: MutableMap<Int, Int>,
+        sources: Map<String, Int>,
+        encode: (ShortArray) -> ByteArray
+    ) {
+        if (copies.isNotEmpty()) return
         try {
             val file = File.createTempFile("move-onset", ".wav", context.cacheDir)
             try {
                 val slices = mutableListOf<Triple<Int, Long, Long>>()
                 RandomAccessFile(file, "rw").use { out ->
-                    for ((name, id) in samples) {
-                        val wav = VolumeTransition.guardedWav(pcm[name] ?: continue)
+                    for ((name, id) in sources) {
+                        val wav = encode(pcm[name] ?: continue)
                         val offset = out.filePointer
                         out.write(wav)
                         slices.add(Triple(id, offset, wav.size.toLong()))
@@ -145,7 +152,7 @@ class GameSounds(private val context: Context) {
                 for ((id, offset, length) in slices) {
                     FileInputStream(file).use { input ->
                         val copy = pool.load(input.fd, offset, length, 1)
-                        if (copy != 0) guarded[id] = copy
+                        if (copy != 0) copies[id] = copy
                     }
                 }
             } finally {
@@ -157,21 +164,21 @@ class GameSounds(private val context: Context) {
     }
 
     /** Sesi çalar. Ses yoksa ya da çözülemediyse false. */
-    fun play(name: String): Boolean {
+    fun play(name: String, watching2d: Boolean = false): Boolean {
         val sample = samples[name] ?: return false
         if (failed.containsKey(name)) return false
         if (sample !in ready) {
-            pending = sample
+            pending = sample to watching2d
             return true
         }
         pending = null
-        return start(sample)
+        return start(sample, watching2d)
     }
 
     /** Çözülemeyen sesler; ayarlar ekranı söylüyor. */
     fun failures(): List<String> = failed.keys.sorted()
 
-    private fun start(sample: Int): Boolean {
+    private fun start(sample: Int, watching2d: Boolean): Boolean {
         val name = nameOf(sample) ?: return false
         // A new move can interrupt a duel. Never leave its approach or
         // impact playing under the next move, even if the user switched to 2D.
@@ -179,9 +186,16 @@ class GameSounds(private val context: Context) {
             pool.stop(cinematicStream)
             cinematicStream = 0
         }
-        val copy = if (transition.changed(mediaLevel())) guarded[sample] else null
+        val copy = when {
+            transition.changed(mediaLevel()) -> guarded[sample]
+            watching2d -> watch[sample]
+            else -> null
+        }
         val selected = if (copy != null && copy in ready) copy else sample
-        val stream = pool.play(selected, 1f, 1f, 1, 0, 1f)
+        var stream = pool.play(selected, 1f, 1f, 1, 0, 1f)
+        if (stream == 0 && selected != sample) {
+            stream = pool.play(sample, 1f, 1f, 1, 0, 1f)
+        }
         if (stream == 0) {
             Log.w(TAG, "çalınamadı: örnek $sample")
             return false
@@ -219,5 +233,8 @@ class GameSounds(private val context: Context) {
 
     companion object {
         private const val TAG = "ChessLibrarySound"
+        private val WATCH_CUES = setOf(
+            "move-self", "move-opponent", "move-check", "capture", "castle", "promote", "game-end"
+        )
     }
 }

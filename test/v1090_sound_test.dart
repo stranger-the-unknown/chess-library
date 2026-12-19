@@ -154,6 +154,40 @@ void main() {
       .map((c) => (c.arguments as Map)['name'] as String)
       .toList();
 
+  for (final speed in [WatchSpeed.slow, WatchSpeed.normal, WatchSpeed.veryFast]) {
+    testWidgets('2B otomatik izlemede her hamle için tek korumalı ses: $speed',
+        (tester) async {
+      final settings = SettingsService.instance;
+      settings.cinematic = false;
+      settings.gameWatchSpeed = speed;
+      await tester.pumpWidget(const MaterialApp(
+          home: GameScreen(uciMoves: ['e2e4', 'd7d5', 'e4d5', 'd8d5'])));
+      await tester.pumpAndSettle();
+      calls.clear();
+      await tester.tap(find.byTooltip(t('common.play')));
+      await tester.pump();
+      for (int count = 1; count <= 4; count++) {
+        await tester.pump(speed.pace);
+        await tester.pump();
+        expect(played(), hasLength(count));
+      }
+      await tester.pumpAndSettle();
+      expect(played(), ['move-self', 'move-self', 'capture', 'capture']);
+      for (final call in calls.where((c) => c.method == 'play')) {
+        expect((call.arguments as Map)['watching2d'], isTrue);
+      }
+      calls.clear();
+      await tester.tap(find.byTooltip(t('common.previous')).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(t('game.forward')).first);
+      await tester.pumpAndSettle();
+      expect(played(), ['capture']);
+      final manual = calls.singleWhere((c) => c.method == 'play');
+      expect((manual.arguments as Map)['watching2d'], isNull);
+    });
+  }
+
+
   test('3B sesleri orduyu, taşı, kısa almayı ve körlemeyi izler', () async {
     final settings = SettingsService.instance;
     final sounds = SoundService.instance;
