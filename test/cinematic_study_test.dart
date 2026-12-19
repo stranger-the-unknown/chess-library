@@ -171,7 +171,6 @@ void main() {
       'wood2',
       'marble'
     ]) {
-      expect(BoardAssets.outlineCoordinates(name), isTrue);
       expect(BoardAssets.coordinateColor(name, onLightSquare: true),
           isNot(BoardAssets.coordinateColor(name, onLightSquare: false)));
     }

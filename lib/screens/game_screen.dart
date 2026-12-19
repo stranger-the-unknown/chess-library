@@ -1347,6 +1347,7 @@ class _GameScreenState extends State<GameScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setLocalState) => AlertDialog(
+          scrollable: true,
           title: Text(t('game.saveGame')),
           content: Column(
             mainAxisSize: MainAxisSize.min,

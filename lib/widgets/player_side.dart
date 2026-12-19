@@ -56,7 +56,7 @@ class _PlayerSideDialogState extends State<_PlayerSideDialog> {
     );
     return AlertDialog(
       title: Text(t('lists.playerSide')),
-      scrollable: widget.suggestions.isNotEmpty,
+      scrollable: true,
       content: widget.suggestions.isEmpty
           ? input
           : Column(

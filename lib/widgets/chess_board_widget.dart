@@ -901,21 +901,6 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
     // böylece hangi tahta seçilirse seçilsin okunur kalır.
     TextStyle styleFor(bool onLightSquare) => TextStyle(
           fontSize: square * 0.20,
-          shadows: BoardAssets.outlineCoordinates(settings.boardTheme)
-              ? [
-                  for (final d in const [
-                    Offset(0.75, 0),
-                    Offset(-0.75, 0),
-                    Offset(0, 0.75),
-                    Offset(0, -0.75)
-                  ])
-                    Shadow(
-                        offset: d,
-                        color: onLightSquare || settings.boardTheme == 'ivory'
-                            ? Colors.white70
-                            : Colors.black87)
-                ]
-              : null,
           fontWeight: FontWeight.w700,
           color: Color(
             BoardAssets.coordinateColor(

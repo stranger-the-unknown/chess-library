@@ -333,7 +333,7 @@ void main() {
       'Four placements, rotation during trial, shared layout, backup and deletion',
       (tester) async {
     await open(tester);
-    final marker = find.text('Centre');
+    final marker = find.byType(SelectableText).first;
     double y() =>
         tester.getCenter(boardFinder).dy - tester.getCenter(marker).dy;
     double x() =>

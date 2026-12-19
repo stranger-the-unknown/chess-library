@@ -32,6 +32,12 @@ class ChessActivity : FlutterActivity() {
     /** "prepare" isteğinin bekleyen cevabı (izin ve onay pencereleri). */
     private var pendingPrepare: MethodChannel.Result? = null
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Refresh Flutter's keyboard and system-bar metrics after task switches.
+        if (hasFocus) window.decorView.requestApplyInsets()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in
             listOf(KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_MUTE)

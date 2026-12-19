@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'l10n/app_strings.dart';
 import 'widgets/army_sheet.dart';
+import 'widgets/keyboard_recovery.dart';
 import 'widgets/responsive.dart';
 import 'screens/home_shell.dart';
 import 'services/app_icon.dart';
@@ -293,7 +294,9 @@ class _ChessAppState extends State<ChessApp> {
       // Masaüstünde bütün yazılar aynı oranda büyüyor, Linux'ta ayrıca
       // bütün arayüz sistemin ölçeği kadar; telefon ve tablet olduğu
       // gibi kalıyor (bkz. DesktopScale).
-      builder: (context, child) => DesktopScale(child: child!),
+      builder: (context, child) => !kIsWeb && Platform.isAndroid
+          ? KeyboardRecovery(child: child!)
+          : DesktopScale(child: child!),
         );
       },
     );

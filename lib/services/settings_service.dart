@@ -700,7 +700,7 @@ class SettingsService extends ChangeNotifier {
 ///
 /// Tek kaynak burasıdır; `pubspec.yaml` ile aynı olduğu testle denetlenir.
 /// Hakkında bölümünde ve yedek dosyasının başlığında görünür.
-const String appVersionName = '11.3';
+const String appVersionName = '11.4';
 
 class BoardAssets {
   BoardAssets._();
@@ -918,8 +918,6 @@ class BoardAssets {
     'wood2': (0xFF301A07, 0xFFFFE9B6),
     'marble': (0xFF102D20, 0xFFF0FFF4),
   };
-
-  static bool outlineCoordinates(String board) => _inks.containsKey(board);
 
   static int coordinateColor(String board, {required bool onLightSquare}) {
     final pair = _squareColors[board] ?? _fallbackSquares;

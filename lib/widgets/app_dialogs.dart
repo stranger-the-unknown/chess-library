@@ -27,6 +27,7 @@ class AppDialogs {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
+          scrollable: true,
           title: Text(title),
           content: TextField(
             controller: controller,

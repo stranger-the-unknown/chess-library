@@ -287,29 +287,80 @@ class _BookReaderState extends State<BookReader> {
     });
   }
 
+  Widget _chapterButton(BuildContext context) {
+    final total = widget.book.chapters.length;
+    return Tooltip(
+      message: t('books.contents'),
+      child: TextButton(
+        onPressed: _contents,
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.format_list_numbered_rounded, size: 20),
+          const SizedBox(width: 6),
+          Flexible(
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('${_chapter + 1} / $total',
+                      semanticsLabel:
+                          t('books.part', {'n': _chapter + 1, 'total': total}),
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.w600)))),
+          const Icon(Icons.expand_more_rounded, size: 18),
+        ]),
+      ),
+    );
+  }
+
   Future<void> _contents() async {
+    final active = GlobalKey();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = active.currentContext;
+      if (row != null) Scrollable.ensureVisible(row, alignment: .35);
+    });
     final index = await showModalBottomSheet<int>(
-        context: context,
-        showDragHandle: true,
-        useSafeArea: true,
-        builder: (context) => SafeArea(
-                child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: widget.book.chapters.length + 1,
-              itemBuilder: (context, i) => i == 0
-                  ? Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                      child: Text(t('books.contents'),
-                          style: Theme.of(context).textTheme.titleLarge))
-                  : ListTile(
-                      selected: i - 1 == _chapter,
-                      leading: Text('$i'),
-                      title: Text(widget.book.chapters[i - 1].title),
-                      subtitle: widget.book.chapters[i - 1].pairing == null
-                          ? null
-                          : Text(widget.book.chapters[i - 1].pairing!),
-                      onTap: () => Navigator.pop(context, i - 1)),
-            )));
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        child: ConstrainedBox(
+          constraints:
+              BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .8),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(
+              title: Text(t('books.contents'),
+                  style: Theme.of(context).textTheme.titleLarge),
+              subtitle: Tooltip(
+                  message: widget.book.title,
+                  child: Text(widget.book.title,
+                      maxLines: 2, overflow: TextOverflow.ellipsis)),
+            ),
+            Flexible(
+                child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                for (final (i, chapter) in widget.book.chapters.indexed)
+                  ListTile(
+                    key: i == _chapter ? active : null,
+                    selected: i == _chapter,
+                    selectedTileColor:
+                        Theme.of(context).colorScheme.secondaryContainer,
+                    leading: Text('${i + 1}'),
+                    title: Text(chapter.title),
+                    subtitle: chapter.pairing == null ||
+                            chapter.pairing == chapter.title
+                        ? null
+                        : Text(chapter.pairing!),
+                    onTap: () => Navigator.pop(context, i),
+                  ),
+              ]),
+            )),
+          ]),
+        ),
+      ),
+    );
     if (mounted && index != null) _go(0, chapter: index);
   }
 
@@ -413,40 +464,31 @@ class _BookReaderState extends State<BookReader> {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                        _branch
-                            ? t('books.variation')
-                            : t('books.part', {
-                                'n': _chapter + 1,
-                                'total': widget.book.chapters.length
-                              }),
-                        style: theme.textTheme.labelLarge
-                            ?.copyWith(color: colors.primary)),
-                    const SizedBox(height: 3),
-                    Text(_line.title,
-                        style: theme.textTheme.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.w700)),
-                    if (!_branch &&
-                        _mainLine.pairing != null &&
-                        _line.title != _mainLine.pairing)
-                      Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(_mainLine.pairing!,
-                              style: theme.textTheme.bodyMedium
-                                  ?.copyWith(color: colors.onSurfaceVariant))),
+                    if (_ply == 0 && !_trial && !_branch) ...[
+                      Text(_line.title,
+                          style: theme.textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w700)),
+                      if (_mainLine.pairing != null &&
+                          _line.title != _mainLine.pairing)
+                        Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(_mainLine.pairing!,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: colors.onSurfaceVariant))),
+                      const SizedBox(height: 9),
+                    ],
                     if (_trial && _cursor == 0)
                       Padding(
-                          padding: const EdgeInsets.only(top: 8),
+                          padding: const EdgeInsets.only(bottom: 8),
                           child: Text(t('books.trialHint'),
                               style: theme.textTheme.bodySmall)),
                     if (!_trial && _correct)
                       Padding(
-                          padding: const EdgeInsets.only(top: 10),
+                          padding: const EdgeInsets.only(bottom: 9),
                           child: Text('✓  ${t('books.correct')}',
                               style: TextStyle(
                                   color: colors.primary,
                                   fontWeight: FontWeight.bold))),
-                    const SizedBox(height: 9),
                     for (final block in blocks)
                       Padding(
                           padding: const EdgeInsets.only(bottom: 10),
@@ -655,21 +697,17 @@ class _BookReaderState extends State<BookReader> {
           child: Scaffold(
             appBar: AppBar(
                 leading: _trial ? BackButton(onPressed: _exitTrial) : null,
-                title: Text(
-                    _trial
-                        ? t('books.trial')
-                        : _branch
-                            ? _line.title
-                            : widget.book.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
+                title: _trial
+                    ? Text(t('books.trial'),
+                        maxLines: 1, overflow: TextOverflow.ellipsis)
+                    : _branch
+                        ? Tooltip(
+                            message: '${t('books.variation')} • ${_line.title}',
+                            child: Text(_line.title,
+                                maxLines: 1, overflow: TextOverflow.ellipsis))
+                        : _chapterButton(context),
                 titleSpacing: 4,
                 actions: [
-                  if (!_branch && !_trial)
-                    IconButton(
-                        tooltip: t('books.contents'),
-                        onPressed: _contents,
-                        icon: const Icon(Icons.format_list_numbered_rounded)),
                   IconButton(
                       tooltip: t('common.flipBoard'),
                       onPressed: _flip,
