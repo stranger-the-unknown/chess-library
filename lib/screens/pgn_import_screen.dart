@@ -78,6 +78,8 @@ class _PgnImportScreenState extends State<PgnImportScreen> {
       MaterialPageRoute(
         builder: (_) => GameScreen(
           uciMoves: game.uciMoves,
+          variations: game.variations,
+          pgnTags: game.headers,
           startFen: game.startFen,
           title: game.title,
           // Oyuncusu olmayan oyunda ad (Event) üst çubukta kalıyor.

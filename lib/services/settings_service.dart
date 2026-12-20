@@ -132,6 +132,13 @@ class SettingsService extends ChangeNotifier {
 
   // Davranış
   bool _soundEnabled = true;
+  int _soundBalance = 0;
+  int get soundBalance => _soundBalance;
+  set soundBalance(int value) {
+    _soundBalance = value.clamp(0, 2);
+    _set('soundBalance', _soundBalance);
+    notifyListeners();
+  }
   bool _vibrationEnabled = true;
   int _engineLevel = EngineLevel.defaultIndex;
 
@@ -354,6 +361,7 @@ class SettingsService extends ChangeNotifier {
     _highlightLastMove = _bool(prefs, 'highlightLastMove') ?? true;
     _animateMoves = _bool(prefs, 'animateMoves') ?? true;
     _soundEnabled = _bool(prefs, 'soundEnabled') ?? true;
+    _soundBalance = (_int(prefs, 'soundBalance') ?? 0).clamp(0, 2);
     _vibrationEnabled = _bool(prefs, 'vibrationEnabled') ?? true;
     // 10.4.0'da seviye listesi değişti (Maia geldi); numara yeni anahtarda.
     // Eski anahtar varsa eski seviye yeni listedeki karşılığına çevriliyor.
@@ -700,7 +708,7 @@ class SettingsService extends ChangeNotifier {
 ///
 /// Tek kaynak burasıdır; `pubspec.yaml` ile aynı olduğu testle denetlenir.
 /// Hakkında bölümünde ve yedek dosyasının başlığında görünür.
-const String appVersionName = '11.4';
+const String appVersionName = '11.5';
 
 class BoardAssets {
   BoardAssets._();
@@ -866,10 +874,6 @@ class BoardAssets {
 
   static const (int, int) _fallbackSquares = (0xECD3AE, 0xAE815D);
 
-  /// Kare adlarının rengi.
-  ///
-  /// [onLightSquare] yazının açık karede olup olmadığını söyler; renk
-  /// olarak karşıt karenin rengi döner, böylece okunabilirlik korunur.
   /// Bir tahtanın açık ve koyu kare rengi (0xAARRGGBB).
   static (int, int) squareColors(String board) {
     final pair = _squareColors[board] ?? _fallbackSquares;
@@ -900,43 +904,10 @@ class BoardAssets {
     return (high + 0.05) / (low + 0.05);
   }
 
-  /// Kare adının okunabilir sayılması için gereken en düşük karşıtlık.
-  ///
-  /// Klasik kahve tahtanın kendi oranı 2,24; eşik onun altında tutuldu ki
-  /// alışılmış tahtaların görünümü değişmesin.
-  static const double _minCoordinateContrast = 2.0;
-
-  // Dokularda ortalama kare rengi, köşenin tonuyla örtüşmeyebiliyor.
-  // Açık ve koyu zeminde ayrı mürekkepler kullan.
-  static const _inks = {
-    'sand': (0xFF653F18, 0xFFFFF8E7),
-    'ivory': (0xFF564532, 0xFF473525),
-    'stone': (0xFF242529, 0xFFFAFBFF),
-    'metal': (0xFF192938, 0xFFF2FAFF),
-    'leather': (0xFF543819, 0xFFFFF9E6),
-    'olive': (0xFF302E15, 0xFFFFFFE9),
-    'wood2': (0xFF301A07, 0xFFFFE9B6),
-    'marble': (0xFF102D20, 0xFFF0FFF4),
-  };
-
+  /// 2B koordinatları, karşı karenin kendi rengini kullanır.
   static int coordinateColor(String board, {required bool onLightSquare}) {
-    final pair = _squareColors[board] ?? _fallbackSquares;
-    final ink = _inks[board];
-    if (ink != null) return onLightSquare ? ink.$1 : ink.$2;
-    final background = onLightSquare ? pair.$1 : pair.$2;
-    final opposite = onLightSquare ? pair.$2 : pair.$1;
-    if (contrastRatio(opposite, background) >= _minCoordinateContrast) {
-      return 0xFF000000 | opposite;
-    }
-    // Taş, mermer, zeytin gibi tahtalarda iki kare rengi birbirine çok
-    // yakın; karşıt kare rengi yazıldığında koordinatlar zeminde
-    // kayboluyor. Böyle tahtalarda siyah ya da beyaza düşülür.
-    const black = 0xFF000000;
-    const white = 0xFFFFFFFF;
-    return contrastRatio(0x000000, background) >=
-            contrastRatio(0xFFFFFF, background)
-        ? black
-        : white;
+    final (light, dark) = squareColors(board);
+    return onLightSquare ? dark : light;
   }
 
   static const List<int> accentPalette = <int>[

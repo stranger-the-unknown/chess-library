@@ -8,6 +8,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.RandomAccessFile
 import android.util.Log
+import android.os.Build
 import io.flutter.FlutterInjector
 
 /**
@@ -42,6 +43,10 @@ class GameSounds(private val context: Context) {
     private val samples = HashMap<String, Int>()
     private val guarded = HashMap<Int, Int>()
     private val watch = HashMap<Int, Int>()
+    private val balanced = HashMap<Int, Int>()
+    private val handheld = listOf(Build.MODEL, Build.DEVICE, Build.PRODUCT).any {
+        it.replace("-", "").replace(" ", "").contains("RG505", ignoreCase = true)
+    }
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private fun mediaLevel() = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
     private val transition = VolumeTransition(mediaLevel())
@@ -77,7 +82,7 @@ class GameSounds(private val context: Context) {
      * Hazır olmadan çalınması istenen örnek: hazır olunca çalınıyor.
      * Uygulama açılır açılmaz yapılan ilk hamlenin sesi yutulmasın.
      */
-    private var pending: Pair<Int, Boolean>? = null
+    private var pending: Triple<Int, Boolean, Int>? = null
     private var cinematicStream = 0
 
     init {
@@ -87,7 +92,7 @@ class GameSounds(private val context: Context) {
                 val request = pending
                 if (request != null && request.first == sampleId) {
                     pending = null
-                    start(sampleId, request.second)
+                    start(sampleId, request.second, request.third)
                 }
             } else {
                 // An optional padded copy may fail independently. The original
@@ -123,7 +128,9 @@ class GameSounds(private val context: Context) {
             }
         }
         loadCopies(guarded, samples, VolumeTransition::guardedWav)
-        loadCopies(watch, samples.filterKeys { it in WATCH_CUES }, VolumeTransition::watchWav)
+        val moves = samples.filterKeys { it in WATCH_CUES }
+        loadCopies(watch, moves, VolumeTransition::watchWav)
+        loadCopies(balanced, moves, VolumeTransition::balancedWav)
         Log.i(TAG, "yüklendi: ${samples.size}, açılamayan: ${missing.size}")
         return missing
     }
@@ -164,21 +171,21 @@ class GameSounds(private val context: Context) {
     }
 
     /** Sesi çalar. Ses yoksa ya da çözülemediyse false. */
-    fun play(name: String, watching2d: Boolean = false): Boolean {
+    fun play(name: String, watching2d: Boolean = false, balance: Int = 0): Boolean {
         val sample = samples[name] ?: return false
         if (failed.containsKey(name)) return false
         if (sample !in ready) {
-            pending = sample to watching2d
+            pending = Triple(sample, watching2d, balance)
             return true
         }
         pending = null
-        return start(sample, watching2d)
+        return start(sample, watching2d, balance)
     }
 
     /** Çözülemeyen sesler; ayarlar ekranı söylüyor. */
     fun failures(): List<String> = failed.keys.sorted()
 
-    private fun start(sample: Int, watching2d: Boolean): Boolean {
+    private fun start(sample: Int, watching2d: Boolean, balance: Int): Boolean {
         val name = nameOf(sample) ?: return false
         // A new move can interrupt a duel. Never leave its approach or
         // impact playing under the next move, even if the user switched to 2D.
@@ -188,6 +195,8 @@ class GameSounds(private val context: Context) {
         }
         val copy = when {
             transition.changed(mediaLevel()) -> guarded[sample]
+            (balance == 1 || (balance == 0 && handheld)) && sample in balanced ->
+                balanced[sample]
             watching2d -> watch[sample]
             else -> null
         }

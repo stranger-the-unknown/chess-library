@@ -416,6 +416,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   value: _settings.soundEnabled,
                   onChanged: (value) => _settings.soundEnabled = value,
                 ),
+                if (SoundService.useSoundPool) ...[
+                  const Divider(indent: 56),
+                  ListTile(
+                    leading: const Icon(Icons.graphic_eq_rounded),
+                    title: Text(t('settings.soundBalance')),
+                    subtitle: DropdownButton<int>(
+                      isExpanded: true,
+                      value: _settings.soundBalance,
+                      items: [
+                        for (final (index, label) in const [
+                          'settings.soundAuto',
+                          'settings.soundBalanced',
+                          'settings.soundOriginal',
+                        ].indexed)
+                          DropdownMenuItem(value: index, child: Text(t(label))),
+                      ],
+                      onChanged: !_settings.soundEnabled ? null : (value) {
+                        if (value != null) _settings.soundBalance = value;
+                      },
+                    ),
+                  ),
+                ],
                 if (SettingsService.vibrationSupported) ...[
                   const Divider(indent: 56),
                   SwitchListTile(

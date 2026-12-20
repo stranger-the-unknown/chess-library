@@ -1,5 +1,26 @@
 # Chess Library yol haritası
 
+## 11.5 · Serbest tahta ve RG505
+
+20 Aralık 2026 · Geliştirme dalındaki değişiklikler
+
+- [x] 44 adet 2B tahtada harf ve rakamlar için karşı karenin rengini kullan.
+  Sand, Ivory, Stone, Metal, Leather, Olive, Wood 2 ve Marble’ı Brown,
+  Green, Blue ve Walnut ile iki yönde aynı ölçekte karşılaştır.
+  Stone, Wood 2 ve Marble’da iki renk yakın olduğundan kontrast düşük.
+  11.4’te kaldırılan gölgeler geri eklenmedi.
+- [x] PGN okurken özgün oyunu koru. **Kopyayı düzenle** ile o anki konumdan
+  serbest tahtaya geç. Deneme hamlelerini de kopyaya al.
+- [x] Ayrı bir sabit satır açmadan hamle şeridinden varyant seç, ana hattı
+  değiştir ve onayla yan hattı kaldır. Dalları liste ve PGN ile taşı.
+- [x] Küçük Android ekranlarında 2B taşları yüksek çözünürlükte çizip
+  küçült. Piksel takımının özgün görünümünü koru.
+- [x] Android ses ayarına otomatik, dengeli ve orijinal seçeneklerini ekle.
+  RG505 tanındığında otomatik mod dengeli ses kullanır. MP4 değişmez.
+- [ ] Fiziksel RG505’te 2B taş kenarlarını, elle oynanan hamlelerin sesini
+  ve yavaş izlemeyi karşılaştır. Fark duyulmuyorsa otomatik tanımayı
+  denetlemek için doğrudan **Dengeli** seçeneğini dene.
+
 ## Video kaydı
 
 14 Aralık 2026 tarihinde 11.1 sonrasında değerlendirmek üzere kaydedildi.

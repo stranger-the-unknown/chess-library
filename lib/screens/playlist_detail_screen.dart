@@ -252,6 +252,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     }
     final pgn = PgnParser.buildPgn(
       uciMoves: game.uciMoves,
+      variations: game.variations,
       startFen: game.startFen,
       result: game.result,
       tags: tags,

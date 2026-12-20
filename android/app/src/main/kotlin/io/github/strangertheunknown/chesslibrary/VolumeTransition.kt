@@ -33,6 +33,35 @@ internal class VolumeTransition(initial: Int) {
         // Live playback only. The MP4 writer reads the original samples.
         fun watchWav(samples: ShortArray): ByteArray = wav(samples, 0, RATE * 17 / 10)
 
+        // Taper the initial peak slightly, then lift the quieter decay.
+        // A centred, smoothed peak envelope limits gain for later attacks
+        // (notably the second sound of castling) without clipping or changing
+        // pitch. Leave silence and the recording PCM untouched.
+        fun balancedWav(samples: ShortArray): ByteArray {
+            val adjusted = ShortArray(samples.size)
+            val hop = RATE / 200
+            val peaks = IntArray((samples.size + hop - 1) / hop)
+            for (i in samples.indices) {
+                peaks[i / hop] = maxOf(peaks[i / hop], kotlin.math.abs(samples[i].toInt()))
+            }
+            val gain = DoubleArray(peaks.size) { block ->
+                var peak = 0
+                for (j in maxOf(0, block - 2)..minOf(peaks.lastIndex, block + 2)) {
+                    peak = maxOf(peak, peaks[j])
+                }
+                (19000.0 / maxOf(1, peak)).let {
+                    minOf(it, kotlin.math.sqrt(it), 2.4)
+                }
+            }
+            for (i in samples.indices) {
+                val b = i / hop
+                val x = (i % hop).toDouble() / hop
+                val g = gain[b] + x * (gain[minOf(gain.lastIndex, b + 1)] - gain[b])
+                adjusted[i] = (samples[i] * g).toInt().toShort()
+            }
+            return wav(adjusted, RATE / 1000, RATE * 17 / 10)
+        }
+
         private fun wav(samples: ShortArray, ramp: Int, minimum: Int): ByteArray {
             val bytes = maxOf(samples.size + LEAD, minimum) * 2
             val out = ByteBuffer.allocate(44 + bytes).order(ByteOrder.LITTLE_ENDIAN)

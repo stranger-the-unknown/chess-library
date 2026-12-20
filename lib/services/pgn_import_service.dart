@@ -71,6 +71,7 @@ class PgnImportService {
     return SavedGame(
       name: name,
       uciMoves: game.uciMoves,
+      variations: game.variations,
       createdAt: DateTime.now(),
       result: game.result,
       startFen: game.startFen,
@@ -144,6 +145,7 @@ String _gameToPgn(Playlist playlist, SavedGame game) {
   if (game.result != null) tags['Result'] = game.result!;
   return PgnParser.buildPgn(
     uciMoves: game.uciMoves,
+    variations: game.variations,
     startFen: game.startFen,
     result: game.result,
     tags: tags,

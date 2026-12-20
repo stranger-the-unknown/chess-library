@@ -120,8 +120,9 @@ void main() {
             expect(style.fontSize, 9);
             expect(
                 style.color,
-                Color(BoardAssets.coordinateColor(theme,
-                    onLightSquare: flipped ? i.isEven : i.isOdd)));
+                Color((flipped ? i.isEven : i.isOdd)
+                    ? BoardAssets.squareColors(theme).$2
+                    : BoardAssets.squareColors(theme).$1));
           }
         }
       }

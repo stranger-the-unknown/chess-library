@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 
+import 'settings_service.dart';
+
 /// Android'de hamle sesleri: Android'in SoundPool'u (`GameSounds.kt`).
 ///
 /// 10.9.0'a kadar her ses ayrı bir just_audio oynatıcısıyla, her çalışta
@@ -54,6 +56,8 @@ class AndroidSound {
       final played = await channel.invokeMethod<bool>('play', {
         'name': name,
         if (watching2d) 'watching2d': true,
+        if (SettingsService.instance.soundBalance != 0)
+          'balance': SettingsService.instance.soundBalance,
       });
       // Çözülemeyen ses yükleme bittikten sonra anlaşılıyor; ayarlarda
       // görünsün diye listeyi tazele.

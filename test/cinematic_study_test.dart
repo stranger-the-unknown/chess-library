@@ -159,7 +159,7 @@ void main() {
   });
 
   test(
-      'coordinates are individually inked on the eight textured or muted boards',
+      'coordinates use different colors on the eight textured or muted boards',
       () {
     for (final name in [
       'sand',

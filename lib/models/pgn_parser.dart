@@ -15,6 +15,7 @@ class PgnParser {
 
   /// Okunan hamleler, UCI gösteriminde.
   final List<String> moves = <String>[];
+  final List<List<String>> variations = [];
 
   /// PGN başlıkları (Event, White, Black, Date, Result, FEN ...).
   final Map<String, String> headers = <String, String>{};
@@ -47,6 +48,7 @@ class PgnParser {
 
   bool parse(String pgn) {
     moves.clear();
+    variations.clear();
     headers.clear();
     skippedTokens.clear();
     startFenRejected = false;
@@ -68,7 +70,8 @@ class PgnParser {
         game = engine.ChessGame();
       }
 
-      var body = _normalizeUnicode(_stripDecorations(pgn));
+      final annotated = _normalizeUnicode(_stripDecorations(pgn));
+      var body = _stripParentheses(annotated);
       // Boşluklu yazılmış sonuç ("1/2 - 1/2") da sonuçtur.
       body = body.replaceAllMapped(
         RegExp(r'(?<![\w/])(1/2|1|0)\s+-\s+(1/2|1|0)(?![\w/])'),
@@ -96,10 +99,63 @@ class PgnParser {
         game.makeUciMove(uci);
         moves.add(uci);
       }
+      if (annotated.contains('(') && !unclosedAnnotation && skippedTokens.isEmpty) {
+        _readBranches(annotated);
+      }
       return true;
     } catch (_) {
       return false;
     }
+  }
+
+  // A PGN parenthesis replaces the immediately preceding move. Keep
+  // parser state for the main line separate from optional annotations.
+  void _readBranches(String text) {
+    final reader = PgnParser();
+    reader.game = startFen == null
+        ? engine.ChessGame()
+        : engine.ChessGame.fromFen(startFen!);
+    var path = <String>[];
+    engine.ChessGame? before;
+    final stack = <(engine.ChessGame, engine.ChessGame?, List<String>, bool)>[];
+    var valid = true;
+    var total = 0;
+    final ordered = <List<String>>[];
+    for (final token in _tokenize(text.replaceAll('(', ' ( ').replaceAll(')', ' ) '))) {
+      if (token == '(') {
+        // Limit expansion of deeply nested or malformed input.
+        if (stack.length >= 64 || total + path.length > 100000) return;
+        stack.add((reader.game, before, path, valid));
+        valid = valid && before != null && path.isNotEmpty;
+        if (valid) {
+          reader.game = before.copy();
+          path = path.sublist(0, path.length - 1);
+          total += path.length;
+          ordered.add(path);
+        }
+        before = null;
+      } else if (token == ')') {
+        if (stack.isEmpty) continue;
+        if (path != stack.last.$3 && (!valid || before == null)) {
+          ordered.remove(path);
+        }
+        final previous = stack.removeLast();
+        reader.game = previous.$1;
+        before = previous.$2;
+        path = previous.$3;
+        valid = previous.$4;
+      } else if (valid && !_isAnnotationOnly(token)) {
+        final uci = reader._matchSanToken(token);
+        if (uci == null) {
+          valid = false;
+          continue;
+        }
+        before = reader.game.copy();
+        reader.game.makeUciMove(uci);
+        path.add(uci);
+      }
+    }
+    variations.addAll(ordered);
   }
 
   void _readHeaders(String pgn) {
@@ -180,7 +236,6 @@ class PgnParser {
     clean = _stripBraces(clean);
     clean = clean.replaceAll(RegExp(r';[^\n]*'), ' ');
     clean = clean.replaceAll(RegExp(r'\[[^\]]*\]'), ' ');
-    clean = _stripParentheses(clean);
     clean = clean.replaceAll(RegExp(r'\$\d+'), ' ');
     return clean;
   }
@@ -543,6 +598,7 @@ class PgnParser {
     return PgnGame(
       headers: Map<String, String>.from(parser.headers),
       uciMoves: List<String>.from(parser.moves),
+      variations: parser.variations,
       startFen: parser.startFen,
       result: parser.gameResult,
       skippedCount: parser.skippedTokens.length,
@@ -558,6 +614,7 @@ class PgnParser {
   /// UCI hamle listesinden okunabilir bir PGN metni üretir.
   static String buildPgn({
     required List<String> uciMoves,
+    List<List<String>> variations = const [],
     Map<String, String>? tags,
     String? startFen,
     String? result,
@@ -609,19 +666,41 @@ class PgnParser {
     buffer.writeln();
 
     final parts = <String>[];
-    for (int i = 0; i < uciMoves.length; i++) {
-      final move = position.moveFromUci(uciMoves[i]);
-      if (move == null) break;
-      final san = position.sanFor(move);
-      if (position.sideToMove == engine.Color.white) {
-        parts.add('${position.fullmoveNumber}. $san');
-      } else if (i == 0) {
-        parts.add('${position.fullmoveNumber}... $san');
-      } else {
-        parts.add(san);
+    // Group by next move, keeping the original game first. Repeat the
+    // move number after a side line, including when Black moves next.
+    void writeLine(engine.ChessGame board, List<List<String>> lines, int i) {
+      var showNumber = true;
+      while (lines.isNotEmpty && i < lines.first.length) {
+        final uci = lines.first[i];
+        final move = board.moveFromUci(uci);
+        if (move == null) break;
+        final san = board.sanFor(move);
+        if (board.sideToMove == engine.Color.white) {
+          parts.add('${board.fullmoveNumber}. $san');
+        } else {
+          parts.add(showNumber ? '${board.fullmoveNumber}... $san' : san);
+        }
+        showNumber = false;
+        if (lines.length > 1) {
+          final groups = <String, List<List<String>>>{};
+          for (final line in lines) {
+            if (i < line.length) (groups[line[i]] ??= []).add(line);
+          }
+          lines = groups.remove(uci)!;
+          for (final group in groups.values) {
+            final start = parts.length;
+            writeLine(board.copy(), group, i);
+            if (parts.length == start) continue;
+            parts[start] = '(${parts[start]}';
+            parts.last = '${parts.last})';
+            showNumber = true;
+          }
+        }
+        board.makeMove(move);
+        i++;
       }
-      position.makeMove(move);
     }
+    writeLine(position, [uciMoves, ...variations], 0);
     parts.add(result ?? '*');
 
     // Satırları 80 karaktere sığdır.
@@ -648,6 +727,7 @@ class PgnParser {
 class PgnGame {
   final Map<String, String> headers;
   final List<String> uciMoves;
+  final List<List<String>> variations;
   final String? startFen;
   final String? result;
 
@@ -680,6 +760,7 @@ class PgnGame {
   const PgnGame({
     required this.headers,
     required this.uciMoves,
+    this.variations = const [],
     this.startFen,
     this.result,
     this.skippedCount = 0,

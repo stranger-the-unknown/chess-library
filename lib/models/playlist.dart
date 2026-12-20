@@ -13,6 +13,7 @@ class SavedGame {
   final String id;
   String name;
   List<String> uciMoves;
+  final List<List<String>> variations;
   DateTime createdAt;
   String? result;
 
@@ -41,6 +42,7 @@ class SavedGame {
     String? id,
     required this.name,
     required this.uciMoves,
+    this.variations = const [],
     required this.createdAt,
     this.result,
     this.startFen,
@@ -135,6 +137,7 @@ class SavedGame {
         'id': id,
         'name': name,
         'uciMoves': uciMoves,
+        if (variations.isNotEmpty) 'variations': variations,
         'createdAt': createdAt.toIso8601String(),
         if (result != null) 'result': result,
         if (startFen != null) 'startFen': startFen,
@@ -150,6 +153,11 @@ class SavedGame {
         id: json['id'] as String?,
         name: json['name'] as String? ?? 'Oyun',
         uciMoves: List<String>.from(json['uciMoves'] as List? ?? const []),
+        variations: [
+          if (json['variations'] is List)
+            for (final line in (json['variations'] as List).whereType<List>())
+              if (line.every((m) => m is String)) List<String>.from(line),
+        ],
         createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
             DateTime.now(),
         result: json['result'] as String?,

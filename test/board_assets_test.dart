@@ -37,32 +37,8 @@ void main() {
       }
     });
 
-    test('kare adı her tahtada okunur kalır', () {
-      // Yazı, üzerinde durduğu karenin karşıt rengini alır. Taş, mermer
-      // ve zeytin gibi tahtalarda iki kare rengi birbirine çok yakın
-      // olduğu için bu yetmiyor; oralarda siyah ya da beyaza düşülüyor.
-      // Ölçüt her tahtada aynı: yazı zeminden yeterince ayrışmalı.
+    test('her tahtada koordinatlar karşı karenin rengindedir', () {
       for (final board in BoardAssets.boards) {
-        final (light, dark) = BoardAssets.squareColors(board);
-        for (final onLight in [true, false]) {
-          final background = onLight ? light : dark;
-          final text = BoardAssets.coordinateColor(
-            board,
-            onLightSquare: onLight,
-          );
-          expect(
-            BoardAssets.contrastRatio(text, background),
-            greaterThanOrEqualTo(2.0),
-            reason: '$board üzerinde kare adı zemine karışıyor',
-          );
-        }
-      }
-    });
-
-    test('alışılmış tahtalarda karşıt kare rengi kullanılmayı sürdürür', () {
-      // Kahve ve yeşil tahtaların görünümü değişmemeli: siyah/beyaza
-      // düşme yalnızca gerçekten okunmaz duruma düşenler için.
-      for (final board in ['brown', 'green', 'blue', 'walnut']) {
         final (light, dark) = BoardAssets.squareColors(board);
         expect(
           BoardAssets.coordinateColor(board, onLightSquare: true),

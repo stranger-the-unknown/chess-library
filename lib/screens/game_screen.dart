@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../l10n/app_strings.dart';
 import '../models/chess_engine.dart' as engine;
 import '../models/move_entry.dart';
+import '../models/analysis_lines.dart';
 import '../models/video_title.dart';
 import '../widgets/engine_line_picker.dart';
 import '../models/repetition.dart';
@@ -90,6 +91,8 @@ class GameScreen extends StatefulWidget {
   final GameMode mode;
   final String? pgnContent;
   final List<String>? uciMoves;
+  final List<List<String>> variations;
+  final ({int line, int cursor, List<String> trial})? editFrom;
   final String? startFen;
   final String? title;
   final String? initialResult;
@@ -112,6 +115,8 @@ class GameScreen extends StatefulWidget {
     this.mode = GameMode.analysis,
     this.pgnContent,
     this.uciMoves,
+    this.variations = const [],
+    this.editFrom,
     this.startFen,
     this.title,
     this.showTitle = true,
@@ -196,11 +201,21 @@ class _GameScreenState extends State<GameScreen> {
   String? _pgnVideoTitle;
   late engine.ChessGame _game;
 
-  final List<MoveEntry> _history = [];
+  final _lines = AnalysisLines();
+  List<MoveEntry> get _history => _lines.current;
+  final _results = <List<MoveEntry>, String>{};
+  Map<String, String> _tags = {};
   int _cursor = -1;
 
   bool _flipped = false;
-  String? _resultText;
+  String? get _resultText => _results[_history];
+  set _resultText(String? result) {
+    if (result == null) {
+      _results.remove(_history);
+    } else {
+      _results[_history] = result;
+    }
+  }
   String? _warning;
 
   /// Pes edildi mi? (Oyun bitmiş sayılır, tahta kilitlenir.)
@@ -335,7 +350,6 @@ class _GameScreenState extends State<GameScreen> {
     _flipped = widget.startFlipped ||
         (widget.playerColor == engine.Color.black &&
             widget.mode == GameMode.versusEngine);
-    _resultText = widget.initialResult;
     _loadInitialPosition();
     // Listede önceki oyundan geçildiyse analiz açık kalıyor. Motor hemen
     // sorulmuyor: önceki oyunun ekranı kapanırken motordaki her işi
@@ -388,6 +402,11 @@ class _GameScreenState extends State<GameScreen> {
   // -------------------------------------------------------------------------
 
   void _loadInitialPosition() {
+    _lines.reset();
+    _results.clear();
+    _resultText = widget.initialResult;
+    _tags = {...?widget.pgnTags};
+    var variations = widget.variations;
     _startFen = widget.startFen ?? engine.ChessGame().fen;
     // Bozuk bir kayıttan gelen FEN ekranı düşürüyordu: `fromFen`
     // FormatException atıyor, hata da initState içinde olduğu için ekran
@@ -401,6 +420,8 @@ class _GameScreenState extends State<GameScreen> {
     if (widget.pgnContent != null) {
       final parser = PgnParser();
       if (parser.parse(widget.pgnContent!)) {
+        _tags.addAll(parser.headers);
+        variations = parser.variations;
         _pgnVideoTitle = videoTitle(parser.headers['White'], parser.headers['Black']);
         _startFen = parser.startFen ?? _startFen;
         _history
@@ -444,6 +465,26 @@ class _GameScreenState extends State<GameScreen> {
     _game = engine.ChessGame.fromFen(_startFen);
     _blackFirst = _game.sideToMove == engine.Color.black;
 
+    if (_loadedGame && widget.mode == GameMode.analysis) {
+      _lines.load(variations, _startFen);
+      final edit = widget.editFrom;
+      if (edit != null) {
+        _loadedGame = false;
+        _savedToList = true;
+        _lines.selected = edit.line.clamp(0, _lines.lines.length - 1);
+        _cursor = edit.cursor.clamp(-1, _history.length - 1);
+        _game = _positionAt(_cursor);
+        for (final uci in edit.trial) {
+          final move = _game.moveFromUci(uci);
+          if (move == null) break;
+          if (_lines.play(_cursor, MoveEntry.play(_game, move))) {
+            _savedToList = false;
+            _resultText = null;
+          }
+          _cursor++;
+        }
+      }
+    }
     if (widget.mode == GameMode.versusEngine) {
       SoundService.instance.playGameStart();
       // Kullanıcı siyahsa motor ilk hamleyi yapar.
@@ -474,21 +515,25 @@ class _GameScreenState extends State<GameScreen> {
       return;
     }
 
-    // Geçmişin ortasındayken oynanan hamle sonrasını siler.
-    if (_cursor < _history.length - 1) {
-      _history.removeRange(_cursor + 1, _history.length);
-    }
-
     final entry = MoveEntry.play(_game, move);
     setState(() {
       _animateBoard = true;
-      _history.add(entry);
-      _cursor = _history.length - 1;
-      _resultText = null;
-      // Serbest tahtada pes ettikten sonra oynamaya devam edilebiliyor;
-      // sonradan çıkan sonuçta "Pes edildi" yazısı kalıyordu.
+      if (_freeBoard) {
+        if (_lines.play(_cursor, entry)) {
+          _resultText = null;
+          _savedToList = false;
+        }
+        _cursor++;
+      } else {
+        if (_cursor + 1 < _history.length) {
+          _history.removeRange(_cursor + 1, _history.length);
+        }
+        _history.add(entry);
+        _cursor = _history.length - 1;
+        _resultText = null;
+        _savedToList = false;
+      }
       _resigned = false;
-      _savedToList = false;
     });
 
     _announce(entry);
@@ -1089,7 +1134,8 @@ class _GameScreenState extends State<GameScreen> {
     final white = widget.whiteName?.trim() ?? '';
     final black = widget.blackName?.trim() ?? '';
     final tags = <String, String>{
-      if (_loadedGame) ...?widget.pgnTags,
+      ..._tags,
+      if (_results[_lines.lines.first] == null) 'Result': '*',
       if (white.isNotEmpty) 'White': white,
       if (black.isNotEmpty) 'Black': black,
     };
@@ -1098,9 +1144,10 @@ class _GameScreenState extends State<GameScreen> {
       tags['Event'] = widget.title ?? t('app.title');
     }
     return PgnParser.buildPgn(
-      uciMoves: _history.map((e) => e.uci).toList(),
+      uciMoves: _lines.mainMoves,
+      variations: _lines.variations,
       startFen: _startFen == engine.ChessGame().fen ? null : _startFen,
-      result: _resultText,
+      result: _results[_lines.lines.first],
       tags: tags,
     );
   }
@@ -1158,7 +1205,9 @@ class _GameScreenState extends State<GameScreen> {
       _startFen = fen;
       // Artık kayıtlı oyun değil, bu konumdan başlayan serbest bir tahta.
       _loadedGame = false;
-      _history.clear();
+      _lines.reset();
+      _results.clear();
+      _tags.clear();
       _explore.clear();
       _cursor = -1;
       _game = engine.ChessGame.fromFen(fen);
@@ -1285,7 +1334,9 @@ class _GameScreenState extends State<GameScreen> {
     setState(() {
       _analysis = null;
       _evalScoreCp = null;
-      _history.clear();
+      _lines.reset();
+      _results.clear();
+      _tags.clear();
       _explore.clear();
       _cursor = -1;
       _game = engine.ChessGame.fromFen(_startFen);
@@ -1421,9 +1472,11 @@ class _GameScreenState extends State<GameScreen> {
         selectedId,
         SavedGame(
           name: saveName,
-          uciMoves: _history.map((e) => e.uci).toList(),
+          uciMoves: _lines.mainMoves,
+          variations: _lines.variations,
+          tags: Map.of(_tags)..remove('Result'),
           createdAt: DateTime.now(),
-          result: _resultText,
+          result: _results[_lines.lines.first],
           startFen: _startFen == engine.ChessGame().fen ? null : _startFen,
           white: white,
           black: black,
@@ -1599,6 +1652,9 @@ class _GameScreenState extends State<GameScreen> {
                 case 'fullscreen':
                   setState(() => _fullscreen = true);
                   break;
+                case 'editCopy':
+                  _editCopy();
+                  break;
                 case 'save':
                   _saveGame();
                   break;
@@ -1662,6 +1718,15 @@ class _GameScreenState extends State<GameScreen> {
                   child: ListTile(
                     leading: const Icon(Icons.videocam_outlined),
                     title: Text(t('record.menu')),
+                  ),
+                ),
+              if (_replayMode)
+                PopupMenuItem(
+                  value: 'editCopy',
+                  child: ListTile(
+                    leading: const Icon(Icons.edit_note_rounded),
+                    title: Text(t('game.editCopy')),
+                    subtitle: Text(t('game.editCopyHint')),
                   ),
                 ),
               FullscreenBoard.menuItem(),
@@ -2312,13 +2377,158 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  Widget _moveList({required bool vertical}) => MoveList(
-        moves: _history,
-        currentIndex: _cursor,
-        onMoveTap: _userGoTo,
-        blackFirst: _blackFirst,
-        vertical: vertical,
-      );
+  Future<void> _editCopy() async {
+    _stopAutoPlay();
+    _cancelLine();
+    final analyze = _analysisOn;
+    if (analyze) _setAnalysis(false);
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GameScreen(
+          startFen: _startFen,
+          uciMoves: _lines.mainMoves,
+          variations: _lines.variations,
+          editFrom: (
+            line: _lines.selected,
+            cursor: _cursor,
+            trial: _explore.map((e) => e.uci).toList(),
+          ),
+          initialResult: _results[_lines.lines.first],
+          title: t('game.board'),
+          whiteName: widget.whiteName,
+          blackName: widget.blackName,
+          pgnTags: _tags,
+          startFlipped: _flipped,
+          startWithAnalysis: analyze,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    _awake.keep();
+    if (analyze) _setAnalysis(true);
+  }
+
+  Future<void> _chooseLine() async {
+    _stopAutoPlay();
+    _cancelLine();
+    final first = engine.ChessGame.fromFen(_startFen).fullmoveNumber;
+    final choice = await showModalBottomSheet<(int, String)>(
+      context: context,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        child: ListView.builder(
+          shrinkWrap: true,
+          itemCount: _lines.lines.length + 1,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return ListTile(
+                title: Text(t('game.variations'),
+                    style: Theme.of(context).textTheme.titleMedium),
+              );
+            }
+            final n = index - 1;
+            final line = _lines.lines[n];
+            final start = AnalysisLines.divergence(
+                n == _lines.selected ? _lines.lines[n == 0 ? 1 : 0] : _history, line);
+            final preview = <String>[];
+            for (var i = start; i < line.length && i < start + 8; i++) {
+              final ply = i + (_blackFirst ? 1 : 0);
+              if (ply.isEven || i == start) {
+                preview.add('${first + ply ~/ 2}${ply.isEven ? '.' : '...'}');
+              }
+              preview.add(line[i].san);
+            }
+            return ListTile(
+              selected: n == _lines.selected,
+              leading: Icon(n == _lines.selected
+                  ? Icons.check_rounded : Icons.call_split_rounded),
+              title: Text(n == 0 ? t('game.mainLine') : t('game.variation', {'n': n})),
+              subtitle: Text(preview.join(' '), maxLines: 2, overflow: TextOverflow.ellipsis),
+              trailing: !_freeBoard || n == 0 ? null : PopupMenuButton<String>(
+                key: ValueKey('line-options-$n'),
+                onSelected: (action) => Navigator.pop(context, (n, action)),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'promote', child: Text(t('game.promoteLine'))),
+                  PopupMenuItem(value: 'delete', child: Text(t('game.deleteLine'))),
+                ],
+              ),
+              onTap: () => Navigator.pop(context, (n, 'open')),
+            );
+          },
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    final (selected, action) = choice;
+    if (action == 'promote') {
+      setState(() {
+        _lines.promote(selected);
+        _savedToList = false;
+      });
+      AppDialogs.snack(context, "${t('game.mainLine')} · ${t('game.variation', {'n': selected})}");
+      return;
+    }
+    if (action == 'delete') {
+      final confirm = await AppDialogs.confirm(context,
+          title: t('game.deleteLine'),
+          message: t('game.confirmDeleteLine'),
+          confirmLabel: t('common.delete'),
+          destructive: true);
+      if (!mounted || !confirm) return;
+      final removed = _lines.lines[selected];
+      final switchBack = selected == _lines.selected;
+      setState(() {
+        _lines.removeVariation(selected);
+        _results.remove(removed);
+        _savedToList = false;
+        if (switchBack) {
+          _cursor = AnalysisLines.divergence(removed, _history) - 1;
+          _game = _positionAt(_cursor);
+          _animateBoard = false;
+          _explore.clear();
+          _resigned = false;
+        }
+      });
+      if (switchBack) _afterPositionChanged();
+      return;
+    }
+    if (selected == _lines.selected) return;
+    final at = AnalysisLines.divergence(_history, _lines.lines[selected]);
+    setState(() {
+      _lines.selected = selected;
+      _cursor = at.clamp(-1, _history.length - 1);
+      _game = _positionAt(_cursor);
+      _animateBoard = false;
+      _explore.clear();
+      _resigned = false;
+    });
+    _afterPositionChanged();
+  }
+
+  Widget _moveList({required bool vertical}) {
+    final moves = MoveList(
+      key: ValueKey(_lines.selected),
+      moves: _history,
+      currentIndex: _cursor,
+      onMoveTap: _userGoTo,
+      blackFirst: _blackFirst,
+      vertical: vertical,
+    );
+    if (_lines.lines.length < 2 || _recordingLocked) return moves;
+    final button = IconButton(
+      tooltip: t('game.variations'),
+      onPressed: _chooseLine,
+      icon: Badge.count(
+        count: _lines.lines.length,
+        child: const Icon(Icons.call_split_rounded),
+      ),
+    );
+    return Flex(
+      direction: vertical ? Axis.vertical : Axis.horizontal,
+      children: [button, Expanded(child: moves)],
+    );
+  }
 
   /// Dar yerleşimde sonuç kartıyla deneme kartının ortak yeri.
   ///

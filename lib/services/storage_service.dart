@@ -62,6 +62,7 @@ class StorageService extends ChangeNotifier {
         playlist.games[i] = SavedGame(
           name: game.name,
           uciMoves: game.uciMoves,
+          variations: game.variations,
           createdAt: game.createdAt,
           result: game.result,
           startFen: game.startFen,

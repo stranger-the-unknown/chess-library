@@ -74,7 +74,11 @@ class ChessActivity : FlutterActivity() {
                     }
                     "play" -> {
                         val name = call.argument<String>("name") ?: ""
-                        result.success(gameSounds.play(name, call.argument<Boolean>("watching2d") == true))
+                        result.success(gameSounds.play(
+                            name,
+                            call.argument<Boolean>("watching2d") == true,
+                            call.argument<Int>("balance") ?: 0
+                        ))
                     }
                     "failures" -> result.success(gameSounds.failures())
                     else -> result.notImplemented()

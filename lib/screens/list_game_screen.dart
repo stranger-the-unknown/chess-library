@@ -112,6 +112,7 @@ class _ListGameScreenState extends State<ListGameScreen> {
       // ve zamanlayıcıları yeni oyuna sızmıyor.
       key: ValueKey(game.id),
       uciMoves: game.uciMoves,
+      variations: game.variations,
       startFen: game.startFen,
       title: game.name,
       // Oyuncu adları varsa oyunun adı üst çubukta yazmıyor (adlar tahtanın
