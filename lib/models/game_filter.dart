@@ -44,8 +44,15 @@ class GameFilter {
   /// Ad alanları renk fark etmeksizin eşleşsin.
   final bool ignoreColor;
 
-  /// PGN tarihindeki yıl; null ise yıla bakılmaz.
+  /// Keep the original year key for previously saved single-year filters.
   final int? year;
+  final int? endYear;
+  (int, int)? get years {
+    final a = year ?? endYear;
+    if (a == null) return null;
+    final b = endYear ?? a;
+    return a <= b ? (a, b) : (b, a);
+  }
 
   const GameFilter({
     this.white = '',
@@ -54,6 +61,7 @@ class GameFilter {
     this.winner = '',
     this.ignoreColor = false,
     this.year,
+    this.endYear,
   });
 
   static const GameFilter none = GameFilter();
@@ -66,7 +74,7 @@ class GameFilter {
   bool get isActive =>
       white.trim().isNotEmpty ||
       black.trim().isNotEmpty ||
-      year != null ||
+      years != null ||
       (result == ResultFilter.playerWins
           ? winner.trim().isNotEmpty
           : result != ResultFilter.any);
@@ -94,8 +102,10 @@ class GameFilter {
   }
 
   bool _yearMatches(SavedGame game) {
-    if (year == null) return true;
-    return game.year == year;
+    final range = years;
+    if (range == null) return true;
+    final value = game.year;
+    return value != null && value >= range.$1 && value <= range.$2;
   }
 
   /// Adlar kartta göründüğü gibi çözülüyor ([SavedGame.resolvedWhite]):
@@ -109,19 +119,22 @@ class GameFilter {
 
     if (ignoreColor) {
       if (b.isEmpty) {
-        return _nameMatches(game.resolvedWhite, a) || _nameMatches(game.resolvedBlack, a);
+        return _nameMatches(game.resolvedWhite, a) ||
+            _nameMatches(game.resolvedBlack, a);
       }
       if (a.isEmpty) {
-        return _nameMatches(game.resolvedWhite, b) || _nameMatches(game.resolvedBlack, b);
+        return _nameMatches(game.resolvedWhite, b) ||
+            _nameMatches(game.resolvedBlack, b);
       }
-      final direct =
-          _nameMatches(game.resolvedWhite, a) && _nameMatches(game.resolvedBlack, b);
-      final swapped =
-          _nameMatches(game.resolvedWhite, b) && _nameMatches(game.resolvedBlack, a);
+      final direct = _nameMatches(game.resolvedWhite, a) &&
+          _nameMatches(game.resolvedBlack, b);
+      final swapped = _nameMatches(game.resolvedWhite, b) &&
+          _nameMatches(game.resolvedBlack, a);
       return direct || swapped;
     }
 
-    return _nameMatches(game.resolvedWhite, white) && _nameMatches(game.resolvedBlack, black);
+    return _nameMatches(game.resolvedWhite, white) &&
+        _nameMatches(game.resolvedBlack, black);
   }
 
   GameFilter copyWith({
@@ -131,7 +144,9 @@ class GameFilter {
     String? winner,
     bool? ignoreColor,
     int? year,
+    int? endYear,
     bool clearYear = false,
+    bool clearEndYear = false,
   }) =>
       GameFilter(
         white: white ?? this.white,
@@ -140,6 +155,7 @@ class GameFilter {
         winner: winner ?? this.winner,
         ignoreColor: ignoreColor ?? this.ignoreColor,
         year: clearYear ? null : (year ?? this.year),
+        endYear: clearYear || clearEndYear ? null : endYear ?? this.endYear,
       );
 }
 
@@ -182,9 +198,11 @@ bool playerNameMatches(String? value, String query) {
 /// gözünden: "fischer" yazılan listede Fischer'in olduğu taraf aşağıda.
 /// Oyuncu o oyunda yoksa (ya da ad iki tarafa da uyuyorsa) listenin kendi
 /// yönü geçerli: [blackSide] ("Siyah tarafından oku").
-bool listGameFlipped(SavedGame game, {required bool blackSide, String? player}) =>
-    playerPerspective(white:game.resolvedWhite,black:game.resolvedBlack,
-        player:player) ?? blackSide;
+bool listGameFlipped(SavedGame game,
+        {required bool blackSide, String? player}) =>
+    playerPerspective(
+        white: game.resolvedWhite, black: game.resolvedBlack, player: player) ??
+    blackSide;
 
 /// True for a unique Black match, false for White, null if ambiguous or absent.
 bool? playerPerspective({String? white, String? black, String? player}) {

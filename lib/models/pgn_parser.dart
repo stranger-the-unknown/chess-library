@@ -46,7 +46,7 @@ class PgnParser {
     game = engine.ChessGame();
   }
 
-  bool parse(String pgn) {
+  bool parse(String pgn, {bool Function(PgnGame)? include}) {
     moves.clear();
     variations.clear();
     headers.clear();
@@ -86,6 +86,10 @@ class PgnParser {
       final resultMatch = RegExp(r'(1-0|0-1|1/2-1/2)').firstMatch(body);
       gameResult = resultMatch?.group(1) ?? headers['Result'];
       if (gameResult == '*') gameResult = null;
+
+      // Filter using the same normalized result as the saved game (the
+      // movetext can override the Result tag), before expensive SAN work.
+      if (include != null && !include(PgnGame(headers: headers, result: gameResult, uciMoves: const []))) return false;
 
       for (final token in _tokenize(body)) {
         // Hamle olmayan işaretler ("e.p.", tek başına "!", "+-", "=") hamle
@@ -491,34 +495,32 @@ class PgnParser {
   /// ayrılmış): sonuçla ("1-0", "*") biten hamle satırından sonraki boş
   /// satır oyunu bitirir. Eskiden hepsi tek oyun sayılıyor, ikinci oyunun
   /// yasal görünen hamleleri birincinin sonuna ekleniyordu.
-  static List<String> splitGames(String text) {
-    final games = <String>[];
+  static List<String> splitGames(String text) => _chunks(text).toList();
+
+  // Yield one game at a time instead of allocating every line and game
+  // string up front. Use consumed text length for large-file progress.
+  static Iterable<String> _chunks(String text) sync* {
     var buffer = StringBuffer();
-    bool seenMoves = false;
-    bool endedWithResult = false;
-
-    void flush() {
-      final content = buffer.toString().trim();
-      if (content.isNotEmpty) games.add(content);
-      buffer = StringBuffer();
-      seenMoves = false;
-      endedWithResult = false;
-    }
-
-    for (final line in const LineSplitter().convert(text)) {
+    var seenMoves = false;
+    var endedWithResult = false;
+    for (final line in LineSplitter.split(text)) {
       final trimmed = line.trim();
       if (trimmed.startsWith('%')) continue;
       final isTag = trimmed.startsWith('[') && trimmed.endsWith(']');
-      if (isTag && seenMoves) flush();
-      if (trimmed.isEmpty && seenMoves && endedWithResult) flush();
+      if (seenMoves && (isTag || (trimmed.isEmpty && endedWithResult))) {
+        yield buffer.toString().trim();
+        buffer = StringBuffer();
+        seenMoves = false;
+        endedWithResult = false;
+      }
       if (!isTag && trimmed.isNotEmpty) {
         seenMoves = true;
         endedWithResult = _endsWithResult.hasMatch(trimmed);
       }
       buffer.writeln(line);
     }
-    flush();
-    return games;
+    final last = buffer.toString().trim();
+    if (last.isNotEmpty) yield last;
   }
 
   /// Satırın sonunda oyun sonucu.
@@ -565,37 +567,49 @@ class PgnParser {
   /// [parseAll] ile aynı işi yapar, ama arada olay döngüsüne dönerek
   /// arayüzün donmasını önler ve ilerlemeyi bildirir. Yüzlerce oyunluk
   /// dosyalarda bunu kullan.
+  static const prefilterThreshold = 1024 * 1024;
+
   static Future<List<PgnGame>> parseAllAsync(
     String text, {
     void Function(int done, int total)? onProgress,
     void Function(int count)? onSkippedVariants,
+    bool Function(PgnGame)? include,
   }) async {
-    final chunks = splitGames(text);
+    // Small files report games. For large files, report text consumed so
+    // progress never needs a second pass or a full list of chunks.
+    final large = text.length >= prefilterThreshold;
+    final chunks = large ? _chunks(text) : splitGames(text);
+    final total = large ? text.length : chunks.length;
     final games = <PgnGame>[];
+    final clock = Stopwatch()..start();
     var variants = 0;
-
-    for (int i = 0; i < chunks.length; i++) {
-      if (_isUnsupportedVariant(chunks[i])) {
+    var number = 0;
+    var done = 0;
+    for (final chunk in chunks) {
+      number++;
+      done += large ? chunk.length : 1;
+      if (_isUnsupportedVariant(chunk)) {
         variants++;
       } else {
-        final game = _parseOne(chunks[i]);
+        final game = _parseOne(chunk, include:include, number:number);
         if (game != null) games.add(game);
       }
-
-      // Her birkaç oyunda bir kareyi çizmeye izin ver.
-      if (i % 5 == 4 || i == chunks.length - 1) {
-        onProgress?.call(i + 1, chunks.length);
+      if (clock.elapsedMilliseconds >= 12) {
+        onProgress?.call(done,total);
         await Future<void>.delayed(Duration.zero);
+        clock.reset();
       }
     }
+    if(total>0) onProgress?.call(total,total);
     if (variants > 0) onSkippedVariants?.call(variants);
     return games;
   }
 
-  static PgnGame? _parseOne(String chunk) {
+  static PgnGame? _parseOne(String chunk,{bool Function(PgnGame)? include, int? number}) {
     final parser = PgnParser();
-    if (!parser.parse(chunk) || parser.moves.isEmpty) return null;
+    if (!parser.parse(chunk,include:include) || parser.moves.isEmpty) return null;
     return PgnGame(
+      sourceNumber: number,
       headers: Map<String, String>.from(parser.headers),
       uciMoves: List<String>.from(parser.moves),
       variations: parser.variations,
@@ -725,6 +739,8 @@ class PgnParser {
 
 /// Bir PGN dosyasından okunmuş tek oyun.
 class PgnGame {
+  /// Original game number, unchanged by filtering.
+  final int? sourceNumber;
   final Map<String, String> headers;
   final List<String> uciMoves;
   final List<List<String>> variations;
@@ -758,6 +774,7 @@ class PgnGame {
   }
 
   const PgnGame({
+    this.sourceNumber,
     required this.headers,
     required this.uciMoves,
     this.variations = const [],
@@ -779,7 +796,10 @@ class PgnGame {
     return value;
   }
   String get event => headers['Event'] ?? '';
-  String get date => headers['Date'] ?? '';
+  String get date {
+    final value = headers['Date']?.trim() ?? '';
+    return value.isEmpty || value.startsWith('?') ? headers['UTCDate'] ?? '' : value;
+  }
   /// Beyazın oynadığı hamle sayısı; kural [countWhiteMoves] içinde.
   int get moveCount => countWhiteMoves(uciMoves.length, startFen);
 

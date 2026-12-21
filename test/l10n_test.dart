@@ -105,22 +105,22 @@ void main() {
     expect(missing, isEmpty, reason: 'tabloda karşılığı olmayan anahtarlar');
   });
 
-  test('sürüm numarası tutarlı (teknik 11.5.0, About gösterimi 11.5)', () {
-    // Teknik sürüm: pubspec + Windows installer AppVersion = 11.5.0(+N)
-    // Kullanıcıya görünen About/Ayarlar metni: appVersionName = '11.5'
+  test('sürüm numarası tutarlı (teknik 11.6.0, About gösterimi 11.6)', () {
+    // Teknik sürüm: pubspec + Windows installer AppVersion = 11.6.0(+N)
+    // Kullanıcıya görünen About/Ayarlar metni: appVersionName = '11.6'
     final pubspec = File('pubspec.yaml').readAsStringSync();
     final match = RegExp(r'^version:\s*([0-9.]+)\+', multiLine: true)
         .firstMatch(pubspec);
     expect(match, isNotNull, reason: 'pubspec sürümü okunamadı');
-    expect(match!.group(1), '11.5.0');
-    expect(appVersionName, '11.5');
+    expect(match!.group(1), '11.6.0');
+    expect(appVersionName, '11.6');
     expect(appVersionName, match.group(1)!.split('.').take(2).join('.'));
 
     final installer =
         File('windows/installer/chess_library.iss').readAsStringSync();
     expect(
       installer,
-      contains('#define AppVersion "11.5.0"'),
+      contains('#define AppVersion "11.6.0"'),
       reason: 'kurulum betiği eski sürümde kalmış',
     );
 

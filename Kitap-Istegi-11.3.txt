@@ -16,7 +16,7 @@ Biçim kuralları
 - Bir hamle yerine başka bir hamleyi incelemek için örneğe "from":"before" yaz. Örnek, açıklanan hamleden ÖNCE aynı tarafın alternatif hamlesiyle başlar. O hamle oynandıktan sonraki olası bir cevabı incelemek için "from":"after" yaz. Örnek, hamleden SONRA rakibin cevabıyla başlar. Yan kollarda fen kullanma. Her kolun hamlelerini kendi konumundan doğrula.
 - Aynı açıklamaya birden fazla örnek yerleştirebilirsin. Örneklerin içinde de örnekler olabilir. En çok 8 düzey desteklenir, okuma kolaylığı için gerekmedikçe 2 düzeyi aşma. intro da metin ve örnek dizisi olabilir. intro içindeki örnekler bölümün veya yan kolun başlangıç konumundan başlar.
 - Tek bir açıklamanın sonundaki yan kollar için isteğe bağlı variations dizisi de desteklenir. Aynı örneği iki ayrı yerde tekrarlama. Soru ve ipuçlarında hedef hamleyi açık etme.
-- Her bölümde ve her yan kolda 1–500 adım olmalı. Kitapta en fazla 200 bölüm, yan kollar dahil toplam 5000 adım ve 2 MiB veri olabilir. Başlık ve yazar en fazla 160, açıklama başına en fazla 16000 karakter kullan.
+- Her bölümde ve her yan kolda 1–1000 adım olmalı. Kitapta en fazla 500 bölüm, yan kollar dahil toplam 20000 adım ve 8 MiB veri olabilir. Başlık ve yazar en fazla 160, açıklama başına en fazla 16000 karakter kullan.
 - Çıktıyı vermeden önce her ana ve yan hattı kendi başlangıç konumundan oynatarak doğrula. Mat iddialarını ve açıklamaların konumla uyumunu kontrol et. Emin olmadığın örnekleri çıkar.
 
 Kısa biçim örneği (yeni kitabın içeriğini yukarıdaki konuya göre yaz)

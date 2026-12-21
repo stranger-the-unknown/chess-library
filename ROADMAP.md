@@ -1,5 +1,21 @@
 # Chess Library yol haritası
 
+## 11.6 · Motor gücü, kitaplar ve PGN
+
+21 Aralık 2026
+
+- [x] Devam eden oyunda motor gücünü değiştir. Yeni oyunların varsayılanını koru.
+- [x] Liste ve PGN ekranlarında ortak oyuncu, sonuç ve yıl filtreleri kullan.
+  İki yıl da dahil. Tek alan yalnızca o yıla karşılık gelir.
+- [x] Büyük PGN dosyalarında oyunları sırayla ayır ve eşleşmeyenlerin hamlelerini çözümleme.
+  İçe aktarmada PGN başına 64 MB, veri yedeği başına 128 MB kabul et.
+- [x] Tek kitapta 8 MB, 500 bölüm, toplam 20.000 yarım hamle ve hat başına
+  1.000 yarım hamle destekle.
+- [ ] Güncel orta sınıf ve biraz altındaki Android cihazlarda büyük arşivle
+  açılış, filtreleme, kayıt ve yedekleme sırasında bellek ve süre ölç.
+  Çok büyük arşivler için oyunları tek tek saklayan dizinli bir veritabanı,
+  sayfalı listeleme ve kitapları ayrı dosyalarda tutma seçeneklerini değerlendir.
+
 ## 11.5 · Serbest tahta ve RG505
 
 20 Aralık 2026 · Geliştirme dalındaki değişiklikler

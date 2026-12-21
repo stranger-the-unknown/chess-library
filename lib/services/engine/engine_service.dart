@@ -361,6 +361,9 @@ class EngineService {
     }
   }
 
+  /// Cancel only the opponent's move when switching levels mid-game.
+  Future<void> stopPlay() => _coordinator.cancel(EngineJobKind.play);
+
   /// Süren aramayı iptal eder.
   Future<void> cancel() async {
     await stopAnalysis();

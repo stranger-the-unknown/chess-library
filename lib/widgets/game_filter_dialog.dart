@@ -12,8 +12,10 @@ import '../models/game_filter.dart';
 /// dolduruluyor. Aynı şeride sıkıştırınca ikisi de bozulurdu.
 class GameFilterDialog extends StatefulWidget {
   final GameFilter filter;
+  final bool beforeImport;
 
-  const GameFilterDialog({super.key, required this.filter});
+  const GameFilterDialog(
+      {super.key, required this.filter, this.beforeImport = false});
 
   @override
   State<GameFilterDialog> createState() => _GameFilterDialogState();
@@ -29,6 +31,10 @@ class _GameFilterDialogState extends State<GameFilterDialog> {
   late final TextEditingController _year = TextEditingController(
     text: widget.filter.year?.toString() ?? '',
   );
+  late final _endYear =
+      TextEditingController(text: widget.filter.endYear?.toString() ?? '');
+  bool _invalidYears = false;
+  bool _missingWinner = false;
   late ResultFilter _result = widget.filter.result;
   late bool _ignoreColor = widget.filter.ignoreColor;
 
@@ -38,18 +44,32 @@ class _GameFilterDialogState extends State<GameFilterDialog> {
     _black.dispose();
     _winner.dispose();
     _year.dispose();
+    _endYear.dispose();
     super.dispose();
   }
 
-  int? get _parsedYear {
-    final raw = _year.text.trim();
-    if (raw.isEmpty) return null;
-    final value = int.tryParse(raw);
-    if (value == null || value < 1000 || value > 2099) return null;
-    return value;
-  }
+  Widget _yearField(TextEditingController ctrl, String label) => Expanded(
+        child: _field(ctrl, t(label),
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(4)
+            ]),
+      );
 
   void _submit() {
+    if (_result == ResultFilter.playerWins && _winner.text.trim().isEmpty) {
+      setState(() => _missingWinner = true);
+      return;
+    }
+    for (final ctrl in [_year, _endYear]) {
+      if (ctrl.text.isEmpty) continue;
+      final value = int.tryParse(ctrl.text);
+      if (value == null || value < 1000 || value > 2099) {
+        setState(() => _invalidYears = true);
+        return;
+      }
+    }
     Navigator.pop(
       context,
       GameFilter(
@@ -58,7 +78,8 @@ class _GameFilterDialogState extends State<GameFilterDialog> {
         result: _result,
         winner: _winner.text.trim(),
         ignoreColor: _ignoreColor,
-        year: _parsedYear,
+        year: int.tryParse(_year.text),
+        endYear: int.tryParse(_endYear.text),
       ),
     );
   }
@@ -80,7 +101,20 @@ class _GameFilterDialogState extends State<GameFilterDialog> {
         inputFormatters: inputFormatters,
         textInputAction: last ? TextInputAction.done : TextInputAction.next,
         onSubmitted: last ? (_) => _submit() : null,
-        decoration: InputDecoration(labelText: label, isDense: true),
+        onChanged: (_) {
+          if (_missingWinner && controller == _winner) {
+            setState(() => _missingWinner = false);
+          }
+          if (_invalidYears && (controller == _year || controller == _endYear)) {
+            setState(() => _invalidYears = false);
+          }
+        },
+        decoration: InputDecoration(
+            labelText: label,
+            isDense: true,
+            errorText: _missingWinner && controller == _winner
+                ? t('pgn.selectWinner')
+                : null),
       ),
     );
   }
@@ -97,6 +131,7 @@ class _GameFilterDialogState extends State<GameFilterDialog> {
     };
 
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       title: Text(t('lists.filterGames')),
       content: SingleChildScrollView(
         child: Column(
@@ -104,7 +139,7 @@ class _GameFilterDialogState extends State<GameFilterDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              t('lists.filterHint'),
+              t(widget.beforeImport ? 'pgn.beforeFilter' : 'lists.filterHint'),
               style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
@@ -114,9 +149,7 @@ class _GameFilterDialogState extends State<GameFilterDialog> {
             ),
             _field(
               _black,
-              _ignoreColor
-                  ? t('lists.filterOpponent')
-                  : t('lists.filterBlack'),
+              _ignoreColor ? t('lists.filterOpponent') : t('lists.filterBlack'),
             ),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
@@ -131,15 +164,21 @@ class _GameFilterDialogState extends State<GameFilterDialog> {
               controlAffinity: ListTileControlAffinity.leading,
             ),
             const SizedBox(height: 4),
-            _field(
-              _year,
-              t('lists.filterYear'),
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(4),
-              ],
-            ),
+            Text(t('lists.filterYear'),
+                style: Theme.of(context).textTheme.labelLarge),
+            const SizedBox(height: 8),
+            Row(children: [
+              _yearField(_year, 'lists.yearStart'),
+              const SizedBox(width: 10),
+              _yearField(_endYear, 'lists.yearEnd'),
+            ]),
+            Text(t(_invalidYears ? 'lists.yearError' : 'lists.yearHint'),
+                style: TextStyle(
+                    fontSize: 12,
+                    color: _invalidYears
+                        ? scheme.error
+                        : scheme.onSurfaceVariant)),
+            const SizedBox(height: 12),
             Text(
               t('lists.filterResult'),
               style: TextStyle(
@@ -171,10 +210,11 @@ class _GameFilterDialogState extends State<GameFilterDialog> {
         ),
       ),
       actions: [
-        if (widget.filter.isActive)
+        if (widget.filter.isActive || widget.beforeImport)
           TextButton(
             onPressed: () => Navigator.pop(context, GameFilter.none),
-            child: Text(t('lists.filterClear')),
+            child: Text(
+                t(widget.beforeImport ? 'pgn.readAll' : 'lists.filterClear')),
           ),
         TextButton(
           onPressed: () => Navigator.pop(context),
@@ -187,4 +227,49 @@ class _GameFilterDialogState extends State<GameFilterDialog> {
       ],
     );
   }
+}
+
+/// Şeritte yazan özet: yalnızca doldurulmuş alanlar.
+String gameFilterSummary(GameFilter filter) {
+  final parts = <String>[];
+  final a = filter.white.trim();
+  final b = filter.black.trim();
+  if (filter.ignoreColor) {
+    if (a.isNotEmpty && b.isNotEmpty) {
+      parts.add('$a – $b');
+    } else if (a.isNotEmpty) {
+      parts.add(a);
+    } else if (b.isNotEmpty) {
+      parts.add(b);
+    }
+  } else {
+    if (a.isNotEmpty) {
+      parts.add("${t('lists.filterWhite')}: $a");
+    }
+    if (b.isNotEmpty) {
+      parts.add("${t('lists.filterBlack')}: $b");
+    }
+  }
+  if (filter.years case (final start, final end)) {
+    parts.add(start == end ? '$start' : '$start–$end');
+  }
+  switch (filter.result) {
+    case ResultFilter.any:
+      break;
+    case ResultFilter.whiteWins:
+      parts.add(t('lists.resultWhiteWins'));
+      break;
+    case ResultFilter.draw:
+      parts.add(t('lists.resultDraw'));
+      break;
+    case ResultFilter.blackWins:
+      parts.add(t('lists.resultBlackWins'));
+      break;
+    case ResultFilter.playerWins:
+      if (filter.winner.isNotEmpty) {
+        parts.add("${t('lists.filterWinner')}: ${filter.winner}");
+      }
+      break;
+  }
+  return parts.join(' · ');
 }

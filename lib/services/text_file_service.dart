@@ -18,8 +18,9 @@ class TextFileService {
   /// İptal edilirse `null`; dosya uygun değilse [PickException]. Yedek
   /// dosyası `.json`, açılış ve bulmaca listeleri `.txt` uzantılıdır;
   /// `.pgn` ve `.csv` de elle hazırlanmış listelerde geçiyor.
-  static Future<PickedText?> pick() async {
+  static Future<PickedText?> pick({int maxBytes = 32 * 1024 * 1024}) async {
     final picked = await pickTextFile(
+      maxBytes:maxBytes,
       extensions: const ['txt', 'json', 'pgn', 'csv', 'fen'],
     );
     if (picked == null) return null;

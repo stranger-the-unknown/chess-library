@@ -45,11 +45,14 @@ class StudyBook {
   const StudyBook(this.id, this.title, this.author, this.chapters);
   final String id, title, author;
   final List<BookLine> chapters;
-  static const maxBytes = 2 * 1024 * 1024;
+  static const maxBytes = 8 * 1024 * 1024;
+  static const maxSteps = 20000;
+  static const maxChapters = 500;
+  static const maxLineSteps = 1000;
 
   static StudyBook parse(String input) {
     if (input.length > maxBytes || utf8.encode(input).length > maxBytes) {
-      throw const FormatException('2 MB');
+      throw const FormatException('8 MB');
     }
     final raw = jsonDecode(input.trim().replaceFirst('\uFEFF', ''));
     if (raw is! Map || raw['format'] != 'chess-library-book/1') {
@@ -60,7 +63,7 @@ class StudyBook {
       throw const FormatException('id');
     }
     final chapters = raw['chapters'];
-    if (chapters is! List || chapters.isEmpty || chapters.length > 200) {
+    if (chapters is! List || chapters.isEmpty || chapters.length > maxChapters) {
       throw const FormatException('chapters');
     }
     final parser = _BookParser();
@@ -151,14 +154,14 @@ class _BookParser {
     final intro = passage(value, 'intro', path, fen, fen, depth);
     final game = ChessGame.fromFen(fen);
     final moves = value['steps'];
-    if (moves is! List || moves.isEmpty || moves.length > 500) {
+    if (moves is! List || moves.isEmpty || moves.length > StudyBook.maxLineSteps) {
       throw FormatException('$path.steps');
     }
     final result = <BookStep>[];
     for (int i = 0; i < moves.length; i++) {
       final at = '$path.steps[${i + 1}]';
       final step = moves[i];
-      if (step is! Map || ++count > 5000) throw FormatException(at);
+      if (step is! Map || ++count > StudyBook.maxSteps) throw FormatException(at);
       final uci = _field(step, 'move', at, 5);
       final move = _uci.hasMatch(uci) ? game.moveFromUci(uci) : null;
       if (move == null || move.uci != uci) {

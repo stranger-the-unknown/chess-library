@@ -59,9 +59,18 @@ class SavedGame {
   /// Beyazın oynadığı hamle sayısı; kural [countWhiteMoves] içinde.
   int get moveCount => countWhiteMoves(uciMoves.length, startFen);
 
+  static final _yearPattern = RegExp(r'^\d{4}(?:\.|$)');
+  String? get _date {
+    for (final key in const ['Date','UTCDate']) {
+      final raw = tags[key]?.trim();
+      if(raw != null && _yearPattern.hasMatch(raw)) return raw;
+    }
+    return null;
+  }
+
   /// PGN tarihindeki yıl; yoksa veya `????` ise null.
   int? get year {
-    final raw = tags['Date'] ?? tags['UTCDate'];
+    final raw = _date;
     if (raw == null) return null;
     final token = raw.trim().split('.').first;
     if (token.length != 4) return null;
@@ -74,7 +83,7 @@ class SavedGame {
   /// yazılıyor (`1997.??.??` gibi). Tam tarih varsa tamamı, yoksa
   /// yalnızca yıl gösterilir; yıl da bilinmiyorsa hiçbir şey yazılmaz.
   String? get displayDate {
-    final raw = tags['Date'] ?? tags['UTCDate'];
+    final raw = _date;
     if (raw == null) return null;
     final parts = raw.split('.');
     if (parts.isEmpty) return null;

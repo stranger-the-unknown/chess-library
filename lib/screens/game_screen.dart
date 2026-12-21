@@ -13,6 +13,7 @@ import '../models/move_entry.dart';
 import '../models/analysis_lines.dart';
 import '../models/video_title.dart';
 import '../widgets/engine_line_picker.dart';
+import '../widgets/engine_strength_sheet.dart';
 import '../models/repetition.dart';
 import '../models/pgn_parser.dart';
 import '../models/playlist.dart';
@@ -1002,6 +1003,27 @@ class _GameScreenState extends State<GameScreen> {
   /// Motor hamlesinin ekranda görünmesi için geçmesi gereken en kısa süre.
   static const Duration _minEngineThink = Duration(milliseconds: 700);
 
+  Future<void> _changeEngineStrength() async {
+    final chosen = await showModalBottomSheet<EngineLevel>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => EngineStrengthSheet(current: _level),
+    );
+    if (!mounted || chosen == null || chosen == _level) return;
+    // Invalidate even a completed search waiting for the animation delay.
+    ++_engineToken;
+    if (_thinking) unawaited(EngineService.instance.stopPlay());
+    setState(() {
+      _level = chosen;
+      _thinking = false;
+      _engineStalled = false;
+    });
+    if (_level.isMaia) unawaited(MaiaPlayer.instance.warmUp());
+    if (_engineAboutToMove) await _maybePlayEngineMove();
+  }
+
   Future<void> _maybePlayEngineMove() async {
     if (widget.mode != GameMode.versusEngine) return;
     if (!mounted || _resigned) return;
@@ -1649,6 +1671,9 @@ class _GameScreenState extends State<GameScreen> {
           PopupMenuButton<String>(
             onSelected: (value) {
               switch (value) {
+                case 'strength':
+                  _changeEngineStrength();
+                  break;
                 case 'fullscreen':
                   setState(() => _fullscreen = true);
                   break;
@@ -1708,6 +1733,15 @@ class _GameScreenState extends State<GameScreen> {
               }
             },
             itemBuilder: (context) => [
+              if (widget.mode == GameMode.versusEngine)
+                PopupMenuItem(
+                  value: 'strength',
+                  child: ListTile(
+                    leading: const Icon(Icons.tune_rounded),
+                    title: Text(t('game.changeStrength')),
+                    subtitle: Text(_level.opponentLabel),
+                  ),
+                ),
               // Kayıtlı oyunda en çok kullanılan iş en üstte (eskiden
               // dokuz maddenin sonuncusuydu).
               if (_canRecord && _replayMode)

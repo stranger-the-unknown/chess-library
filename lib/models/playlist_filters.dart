@@ -26,6 +26,7 @@ class PlaylistFilters {
           if (games.result == ResultFilter.playerWins) 'winner': games.winner,
           'ignoreColor': games.ignoreColor,
           if (games.year != null) 'year': games.year!,
+          if (games.endYear != null) 'endYear': games.endYear!,
         },
         if (status != GameStatusFilter.all) 'status': status.name,
         if (range case (final start, final end)) 'range': [start, end],
@@ -45,6 +46,10 @@ class PlaylistFilters {
         result: ResultFilter.values.asNameMap()[field('result')] ??
             ResultFilter.any,
         ignoreColor: value['ignoreColor'] == true,
+        endYear: switch (value['endYear']) {
+          int year when year >= 1000 && year <= 2099 => year,
+          _ => null,
+        },
         year: switch (value['year']) {
           int year when year >= 1000 && year <= 2099 => year,
           _ => null,

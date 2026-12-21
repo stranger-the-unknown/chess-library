@@ -302,24 +302,8 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
 
     final content = picked.content;
     final suggested = picked.suggestedListName;
-    var variants = 0;
-    final games = await AppDialogs.runWithProgress<List<PgnGame>>(
-      context,
-      message: t('pgn.reading'),
-      task: (report) => PgnParser.parseAllAsync(
-        content,
-        onProgress: (done, total) => report(total == 0 ? 0 : done / total),
-        onSkippedVariants: (count) => variants = count,
-      ),
-    );
-    if (!mounted) return;
-    if (variants > 0) {
-      AppDialogs.snack(context, t('pgn.variantSkipped', {'count': variants}));
-    }
-    if (games.isEmpty) {
-      if (variants == 0) AppDialogs.snack(context, t('pgn.noGames'));
-      return;
-    }
+    final source = await readPgnImport(context,content);
+    if (!mounted || source == null) return;
 
     // Seçim ekranından geçiliyor: eksik okunan oyunlar orada işaretsiz
     // geliyor ve kullanıcı ne kaydettiğini görüyor. Eskiden buradan
@@ -329,7 +313,9 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => PgnImportScreen(
-          games: games,
+          games: source.games,
+          initialFilter:source.filter,
+          sourceText:source.filter.isActive ? content : null,
           suggestedName: suggested,
         ),
       ),
@@ -794,51 +780,6 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
     _changeFilters(() => _gameFilter = chosen);
   }
 
-  /// Şeritte yazan özet: yalnızca doldurulmuş alanlar.
-  String get _filterSummary {
-    final parts = <String>[];
-    final a = _gameFilter.white.trim();
-    final b = _gameFilter.black.trim();
-    if (_gameFilter.ignoreColor) {
-      if (a.isNotEmpty && b.isNotEmpty) {
-        parts.add('$a – $b');
-      } else if (a.isNotEmpty) {
-        parts.add(a);
-      } else if (b.isNotEmpty) {
-        parts.add(b);
-      }
-    } else {
-      if (a.isNotEmpty) {
-        parts.add("${t('lists.filterWhite')}: $a");
-      }
-      if (b.isNotEmpty) {
-        parts.add("${t('lists.filterBlack')}: $b");
-      }
-    }
-    if (_gameFilter.year != null) {
-      parts.add('${_gameFilter.year}');
-    }
-    switch (_gameFilter.result) {
-      case ResultFilter.any:
-        break;
-      case ResultFilter.whiteWins:
-        parts.add(t('lists.resultWhiteWins'));
-        break;
-      case ResultFilter.draw:
-        parts.add(t('lists.resultDraw'));
-        break;
-      case ResultFilter.blackWins:
-        parts.add(t('lists.resultBlackWins'));
-        break;
-      case ResultFilter.playerWins:
-        if (_gameFilter.winner.isNotEmpty) {
-          parts.add("${t('lists.filterWinner')}: ${_gameFilter.winner}");
-        }
-        break;
-    }
-    return parts.join(' · ');
-  }
-
   /// Süzgeç şeridi: ne süzüldüğü ve kaç oyun kaldığı.
   Widget _filterBanner(ColorScheme scheme, int count) {
     return Container(
@@ -849,7 +790,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
         children: [
           Expanded(
             child: Text(
-              "${t('lists.filterActive', {'summary': _filterSummary})}"
+              "${t('lists.filterActive', {'summary': gameFilterSummary(_gameFilter)})}"
               " · ${t('lists.filterMatches', {'count': count})}",
               style: TextStyle(
                 fontSize: 12.5,

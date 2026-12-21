@@ -627,7 +627,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _importBackup() async {
     final PickedText? picked;
     try {
-      picked = await TextFileService.pick();
+      // Backups include multiple books and serialized game collections.
+      picked = await TextFileService.pick(maxBytes: 128 * 1024 * 1024);
     } catch (error) {
       if (mounted) AppDialogs.snack(context, pickFailureMessage(error));
       return;

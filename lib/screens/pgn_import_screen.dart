@@ -4,6 +4,9 @@ import '../widgets/responsive.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/pgn_parser.dart';
+import '../models/game_filter.dart';
+import '../widgets/game_filter_dialog.dart';
+import '../widgets/range_dialog.dart';
 import '../models/playlist.dart';
 import '../services/pgn_import_service.dart';
 import '../services/storage_service.dart';
@@ -11,9 +14,46 @@ import '../widgets/app_dialogs.dart';
 import 'game_screen.dart';
 import '../widgets/cursors.dart';
 
+typedef ImportPreview = ({List<PgnGame> games, GameFilter filter});
+
+Future<ImportPreview?> readPgnImport(BuildContext context, String text,
+    {GameFilter? chosen}) async {
+  var filter = chosen ?? GameFilter.none;
+  if (chosen == null && text.length >= PgnParser.prefilterThreshold) {
+    final answer = await showDialog<GameFilter>(
+        context: context,
+        builder: (_) => const GameFilterDialog(
+            filter: GameFilter.none, beforeImport: true));
+    if (!context.mounted || answer == null) return null;
+    filter = answer;
+  }
+  var variants = 0;
+  final games = await AppDialogs.runWithProgress<List<PgnGame>>(context,
+      message: t('pgn.reading'),
+      task: (report) => PgnParser.parseAllAsync(
+            text,
+            include: filter.isActive
+                ? (game) => filter.matches(PgnImportService.toSavedGame(game))
+                : null,
+            onProgress: (done, total) => report(total == 0 ? 0 : done / total),
+            onSkippedVariants: (count) => variants = count,
+          ));
+  if (!context.mounted) return null;
+  if (variants > 0) {
+    AppDialogs.snack(context, t('pgn.variantSkipped', {'count': variants}));
+  }
+  if (games.isEmpty && !filter.isActive && chosen == null) {
+    if (variants == 0) AppDialogs.snack(context, t('pgn.noGames'));
+    return null;
+  }
+  return (games: games, filter: filter);
+}
+
 /// Bir PGN dosyasındaki oyunları listeler; seçilenleri kaydeder ya da açar.
 class PgnImportScreen extends StatefulWidget {
   final List<PgnGame> games;
+  final GameFilter initialFilter;
+  final String? sourceText;
 
   /// Yeni liste adı önerisi (dosya adından üretilir).
   final String suggestedName;
@@ -22,6 +62,8 @@ class PgnImportScreen extends StatefulWidget {
     super.key,
     required this.games,
     required this.suggestedName,
+    this.initialFilter = GameFilter.none,
+    this.sourceText,
   });
 
   @override
@@ -29,46 +71,88 @@ class PgnImportScreen extends StatefulWidget {
 }
 
 class _PgnImportScreenState extends State<PgnImportScreen> {
-  /// Başlangıçta yalnızca **eksiksiz okunan** oyunlar seçili.
-  ///
-  /// Eskiden hepsi seçili geliyordu: hamlesi atlanmış ya da başlığındaki
-  /// konum okunamamış bir oyun, kullanıcı fark etmeden listeye
-  /// kaydediliyordu. Şerit hâlâ hepsini gösteriyor; isteyen işaretler.
-  late final Set<int> _selected = {
-    for (int i = 0; i < widget.games.length; i++)
-      if (widget.games[i].isClean) i,
-  };
   bool _saving = false;
-
-  /// Okunamayan hamlesi olan oyunlar listeden gizlensin mi?
-  ///
-  /// Gizlenenler seçimden de düşüyor, yani kaydedilmiyorlar. Süzgeç
-  /// kapatılınca eski seçimleri geri geliyor: seçim kümesi hiç
-  /// değiştirilmiyor, yalnızca görünenlerle kesiştiriliyor.
   bool _hidePartial = false;
+  late GameFilter _filter = widget.initialFilter;
+  late List<PgnGame> _games = widget.games;
+  late bool _prefiltered = widget.sourceText != null && _filter.isActive;
+  (int, int)? _range;
 
-  /// Eksik okunan oyun sayısı (atlanan hamle ya da reddedilen konum).
-  int get _partialCount => widget.games.where((g) => !g.isClean).length;
+  // Only remember deviations from the default. Hidden games never enter
+  // either save path. Re-reading a file preserves manual selections by number.
+  final Map<int, bool> _choices = {};
+  int _number(int i) => _games[i].sourceNumber ?? i + 1;
+  bool _selected(int i) => _choices[_number(i)] ?? _games[i].isClean;
+  late int _partialCount = _games.where((g) => !g.isClean).length;
+  late List<int> _shown = _visible();
 
-  /// Listede gösterilen oyunların sıra numaraları.
-  List<int> get _shown => [
-        for (int i = 0; i < widget.games.length; i++)
-          if (!_hidePartial || widget.games[i].isClean) i,
-      ];
+  List<int> _visible() {
+    final range = _range;
+    return [
+      for (int i = 0; i < _games.length; i++)
+        if ((!_hidePartial || _games[i].isClean) &&
+            (range == null ||
+                (_number(i) >= range.$1 && _number(i) <= range.$2)) &&
+            (_prefiltered ||
+                !_filter.isActive ||
+                _filter.matches(PgnImportService.toSavedGame(_games[i]))))
+          i,
+    ];
+  }
 
   List<PgnGame> get _selectedGames => [
         for (final i in _shown)
-          if (_selected.contains(i)) widget.games[i],
+          if (_selected(i)) _games[i]
       ];
 
   void _toggleAll() {
-    final shown = _shown;
+    final value = !_shown.every(_selected);
     setState(() {
-      if (shown.every(_selected.contains)) {
-        _selected.removeAll(shown);
-      } else {
-        _selected.addAll(shown);
+      for (final i in _shown) {
+        _choices[_number(i)] = value;
       }
+    });
+  }
+
+  Future<void> _apply(GameFilter filter) async {
+    if (_prefiltered) {
+      final source =
+          await readPgnImport(context, widget.sourceText!, chosen: filter);
+      if (!mounted || source == null) return;
+      _games = source.games;
+      _partialCount = _games.where((g) => !g.isClean).length;
+      _prefiltered = filter.isActive;
+    }
+    setState(() {
+      _filter = filter;
+      _shown = _visible();
+    });
+  }
+
+  Future<void> _editFilter() async {
+    final choice = await showDialog<GameFilter>(
+        context: context, builder: (_) => GameFilterDialog(filter: _filter));
+    if (mounted && choice != null) await _apply(choice);
+  }
+
+  Future<void> _editRange() async {
+    if (_games.isEmpty) return;
+    final max = _number(_games.length - 1);
+    final result = await showDialog<(int, int, bool)>(
+        context: context,
+        builder: (_) => RangeDialog(
+            min: 1,
+            max: max,
+            title: t('pgn.range'),
+            hint: t('lists.rangeHint', {'min': 1, 'max': max})));
+    if (!mounted || result == null) return;
+    if (result.$1 < 1 || result.$2 > max) {
+      AppDialogs.snack(context, t('puzzles.rangeInvalid'));
+      return;
+    }
+    setState(() {
+      _range = (result.$1, result.$2);
+      _shown = _visible();
     });
   }
 
@@ -171,7 +255,9 @@ class _PgnImportScreenState extends State<PgnImportScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final shown = _shown;
-    final allSelected = shown.isNotEmpty && shown.every(_selected.contains);
+    final selectedCount = shown.where(_selected).length;
+    final allSelected = shown.isNotEmpty && selectedCount == shown.length;
+    final filtering = _filter.isActive || _range != null;
 
     return Scaffold(
       appBar: AppBar(
@@ -180,7 +266,7 @@ class _PgnImportScreenState extends State<PgnImportScreen> {
           // Süzgeç çipiyle karışmasın diye simgeli: bu bir eylem,
           // aşağıdaki ise listeyi daraltan bir anahtar.
           TextButton.icon(
-            onPressed: _toggleAll,
+            onPressed: _saving || shown.isEmpty ? null : _toggleAll,
             icon: Icon(
               allSelected
                   ? Icons.remove_done_rounded
@@ -204,21 +290,58 @@ class _PgnImportScreenState extends State<PgnImportScreen> {
             child: Container(
               width: double.infinity,
               margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.only(left: 12, right: 4),
               decoration: BoxDecoration(
-                color: scheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                t('pgn.foundGames', {
-                  'count': widget.games.length,
-                  'selected': _selectedGames.length,
-                }),
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: scheme.onSecondaryContainer,
-                ),
-              ),
+                  color: scheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(12)),
+              child: Row(children: [
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(
+                          t(filtering ? 'pgn.matches' : 'pgn.foundGames', {
+                            'count': filtering ? shown.length : _games.length,
+                            'selected': selectedCount
+                          }),
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              color: scheme.onSecondaryContainer)),
+                      if (filtering)
+                        Text(
+                            [
+                              if (_filter.isActive) gameFilterSummary(_filter),
+                              if (_range case (final start, final end))
+                                t('pgn.rangeLabel', {'from': start, 'to': end})
+                            ].join(' · '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: scheme.onSecondaryContainer))
+                    ])),
+                IconButton(
+                    tooltip: t('lists.filterGames'),
+                    icon: Icon(_filter.isActive
+                        ? Icons.filter_alt_rounded
+                        : Icons.filter_alt_outlined),
+                    onPressed: _saving ? null : _editFilter),
+                IconButton(
+                    tooltip: t('pgn.range'),
+                    icon: const Icon(Icons.format_list_numbered_rounded),
+                    onPressed: _saving || _games.isEmpty ? null : _editRange),
+                if (filtering)
+                  IconButton(
+                      tooltip: t('lists.filterClear'),
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: _saving
+                          ? null
+                          : () {
+                              _range = null;
+                              _apply(GameFilter.none);
+                            }),
+              ]),
             ),
           ),
           if (_partialCount > 0)
@@ -240,26 +363,30 @@ class _PgnImportScreenState extends State<PgnImportScreen> {
                       t('pgn.hidePartial', {'count': _partialCount}),
                       style: const TextStyle(fontSize: 12.5),
                     ),
-                    onSelected: (value) =>
-                        setState(() => _hidePartial = value),
+                    onSelected: (value) => setState(() {
+                      _hidePartial = value;
+                      _shown = _visible();
+                    }),
                   ),
                 ),
               ),
             ),
           Expanded(
-            child: ContentInset(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-              builder: (context, padding) => ListView.builder(
-                key: const Key('pgnGameList'),
-                padding: padding,
-                itemCount: shown.length,
-                itemBuilder: (context, index) => _gameTile(
-                  shown[index],
-                  widget.games[shown[index]],
-                  scheme,
-                ),
-              ),
-            ),
+            child: shown.isEmpty
+                ? Center(child: Text(t('lists.noMatch')))
+                : ContentInset(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                    builder: (context, padding) => ListView.builder(
+                      key: const Key('pgnGameList'),
+                      padding: padding,
+                      itemCount: shown.length,
+                      itemBuilder: (context, index) => _gameTile(
+                        shown[index],
+                        _games[shown[index]],
+                        scheme,
+                      ),
+                    ),
+                  ),
           ),
           ContentWidth(
             child: SafeArea(
@@ -275,7 +402,7 @@ class _PgnImportScreenState extends State<PgnImportScreen> {
                         // Düğmeler `_selected`e bakarsa, gizlenen oyunlar
                         // yüzünden kaydedilecek bir şey kalmadığında bile
                         // etkin görünüp hiçbir şey yapmıyorlar.
-                        onPressed: _saving || _selectedGames.isEmpty
+                        onPressed: _saving || selectedCount == 0
                             ? null
                             : _addToExisting,
                         icon: const Icon(Icons.playlist_add_rounded, size: 20),
@@ -285,7 +412,7 @@ class _PgnImportScreenState extends State<PgnImportScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: ElevatedButton.icon(
-                        onPressed: _saving || _selectedGames.isEmpty
+                        onPressed: _saving || selectedCount == 0
                             ? null
                             : _saveAsNewList,
                         icon: const Icon(
@@ -306,7 +433,7 @@ class _PgnImportScreenState extends State<PgnImportScreen> {
   }
 
   Widget _gameTile(int index, PgnGame game, ColorScheme scheme) {
-    final selected = _selected.contains(index);
+    final selected = _selected(index);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -319,11 +446,7 @@ class _PgnImportScreenState extends State<PgnImportScreen> {
           mouseCursor: kClickable,
           borderRadius: BorderRadius.circular(12),
           onTap: () => setState(() {
-            if (selected) {
-              _selected.remove(index);
-            } else {
-              _selected.add(index);
-            }
+            _choices[_number(index)] = !selected;
           }),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -351,6 +474,10 @@ class _PgnImportScreenState extends State<PgnImportScreen> {
                       const SizedBox(height: 2),
                       Row(
                         children: [
+                          Text('#${_number(index)}  ',
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: scheme.onSurfaceVariant)),
                           Text(
                             t('lists.moveCount', {'count': game.moveCount}),
                             style: TextStyle(

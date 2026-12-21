@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 
 import '../l10n/app_strings.dart';
 import '../models/chess_engine.dart' as engine;
-import '../models/pgn_parser.dart';
 import '../services/file_pick.dart';
 import '../services/pgn_import_service.dart';
 import '../services/engine/engine_service.dart';
@@ -662,26 +661,10 @@ class HomeScreen extends StatelessWidget {
     String text,
     String suggestedName,
   ) async {
-    var variants = 0;
-    final games = await AppDialogs.runWithProgress<List<PgnGame>>(
-      context,
-      message: t('pgn.reading'),
-      task: (report) => PgnParser.parseAllAsync(
-        text,
-        onProgress: (done, total) => report(total == 0 ? 0 : done / total),
-        onSkippedVariants: (count) => variants = count,
-      ),
-    );
-    if (!context.mounted) return;
-
-    if (variants > 0) {
-      AppDialogs.snack(context, t('pgn.variantSkipped', {'count': variants}));
-    }
-    if (games.isEmpty) {
-      if (variants == 0) AppDialogs.snack(context, t('pgn.noGames'));
-      return;
-    }
-    if (games.length == 1) {
+    final source = await readPgnImport(context,text);
+    if (!context.mounted || source == null) return;
+    final games = source.games;
+    if (games.length == 1 && !source.filter.isActive) {
       final game = games.first;
       Navigator.push(
         context,
@@ -708,7 +691,7 @@ class HomeScreen extends StatelessWidget {
       context,
       MaterialPageRoute(
         builder: (_) =>
-            PgnImportScreen(games: games, suggestedName: suggestedName),
+            PgnImportScreen(games: games, suggestedName: suggestedName,initialFilter:source.filter,sourceText:source.filter.isActive ? text : null),
       ),
     );
   }

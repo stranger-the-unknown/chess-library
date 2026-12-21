@@ -325,8 +325,19 @@ class StorageService extends ChangeNotifier {
     final playlists = await loadPlaylists();
     final index = playlists.indexWhere((p) => p.id == playlistId);
     if (index == -1) return 0;
-    playlists[index].games.addAll(games);
-    await _save();
+    final target = playlists[index].games;
+    final start = target.length;
+    target.addAll(games);
+    try {
+      await _save();
+    } catch (_) {
+      // An import retry must not append a second copy to a dirty cache.
+      if (target.length >= start + games.length &&
+          identical(target[start], games.first)) {
+        target.removeRange(start, start + games.length);
+      }
+      rethrow;
+    }
     return games.length;
   }
 
@@ -337,7 +348,12 @@ class StorageService extends ChangeNotifier {
     final playlists = await loadPlaylists();
     final playlist = Playlist(name: name, games: List<SavedGame>.from(games));
     playlists.add(playlist);
-    await _save();
+    try {
+      await _save();
+    } catch (_) {
+      playlists.remove(playlist);
+      rethrow;
+    }
     return playlist;
   }
 

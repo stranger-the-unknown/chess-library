@@ -15,11 +15,13 @@ import 'storage_service.dart';
 class PgnImportService {
   PgnImportService._();
 
+  static const maxBytes = 64 * 1024 * 1024;
+
   /// Kullanıcıya PGN dosyası seçtirir ve içeriği metin olarak döner.
   ///
   /// İptal edilirse `null`; dosya uygun değilse [PickException].
   static Future<PickedPgn?> pickFile() async {
-    final picked = await pickTextFile(extensions: const ['pgn', 'txt']);
+    final picked = await pickTextFile(extensions: const ['pgn', 'txt'], maxBytes: maxBytes);
     if (picked == null) return null;
     return PickedPgn(name: picked.name, content: picked.content);
   }
@@ -49,7 +51,7 @@ class PgnImportService {
   static Future<Playlist> saveAsNewList(String listName, List<PgnGame> games) {
     return StorageService.instance.createPlaylistWithGames(
       listName,
-      games.map(_toSavedGame).toList(),
+      games.map(toSavedGame).toList(),
     );
   }
 
@@ -57,11 +59,11 @@ class PgnImportService {
   static Future<int> addToList(String playlistId, List<PgnGame> games) {
     return StorageService.instance.addGames(
       playlistId,
-      games.map(_toSavedGame).toList(),
+      games.map(toSavedGame).toList(),
     );
   }
 
-  static SavedGame _toSavedGame(PgnGame game) {
+  static SavedGame toSavedGame(PgnGame game) {
     final white = game.white == '?' ? null : game.white;
     final black = game.black == '?' ? null : game.black;
     var name = game.title.trim();

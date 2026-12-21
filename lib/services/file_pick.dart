@@ -15,7 +15,8 @@ enum PickFailure { wrongType, tooLarge, empty, unreadable }
 class PickException implements Exception {
   final PickFailure reason;
 
-  const PickException(this.reason);
+  final int? maxBytes;
+  const PickException(this.reason, {this.maxBytes});
 
   @override
   String toString() => 'PickException(${reason.name})';
@@ -60,7 +61,7 @@ Future<PickedFile?> pickTextFile({
     throw const PickException(PickFailure.wrongType);
   }
   if (file.size > maxBytes) {
-    throw const PickException(PickFailure.tooLarge);
+    throw PickException(PickFailure.tooLarge, maxBytes: maxBytes);
   }
 
   List<int>? bytes = file.bytes;
@@ -73,6 +74,9 @@ Future<PickedFile?> pickTextFile({
   }
   if (bytes == null) throw const PickException(PickFailure.unreadable);
 
+  if (bytes.length > maxBytes) {
+    throw PickException(PickFailure.tooLarge, maxBytes: maxBytes);
+  }
   // Uzantısı doğru ama içeriği ikili olan dosyalar (adı değiştirilmiş
   // bir zip gibi) burada eleniyor: metinde sıfır bayt bulunmaz.
   final head = bytes.length < 1024 ? bytes : bytes.sublist(0, 1024);
@@ -100,7 +104,7 @@ String pickFailureMessage(Object error) {
       case PickFailure.wrongType:
         return t('file.wrongType');
       case PickFailure.tooLarge:
-        return t('file.tooLarge');
+        return t('file.tooLarge', {'mb': (error.maxBytes ?? (32 * 1024 * 1024)) ~/ (1024 * 1024)});
       case PickFailure.empty:
         return t('file.empty');
       case PickFailure.unreadable:
