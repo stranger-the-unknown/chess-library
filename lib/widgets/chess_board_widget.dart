@@ -60,6 +60,7 @@ class ChessBoardWidget extends StatefulWidget {
   final void Function(engine.ChessMove move)? onMove;
 
   /// Tahtaya çizilecek oklar.
+  final List<engine.Position> references;
   final List<BoardArrow> arrows;
 
   /// Ek kare renklendirmeleri (bulmaca geri bildirimi vb.).
@@ -85,6 +86,7 @@ class ChessBoardWidget extends StatefulWidget {
     this.lastMove,
     this.previewMove,
     this.onMove,
+    this.references = const [],
     this.arrows = const [],
     this.squareTints = const {},
     this.hidePieces = false,
@@ -724,6 +726,14 @@ class _ChessBoardWidgetState extends State<ChessBoardWidget>
             ),
           ),
         ),
+      if(visible) for(final pos in widget.references)
+        Positioned.fromRect(
+          rect:(_offsetFor(pos,square) & Size.square(square)).deflate(1),
+          child:IgnorePointer(child:DecoratedBox(
+            decoration:BoxDecoration(
+              color:const Color(0x5500C8E6),
+              border:Border.all(width:2,color:const Color(0xFF006577)),
+              borderRadius:BorderRadius.circular(3))))),
       if (visible && settings.showLegalMoves) ..._buildLegalHints(square),
       if (visible && widget.arrows.isNotEmpty)
         CustomPaint(

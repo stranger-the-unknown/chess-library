@@ -11,6 +11,7 @@ class BookView {
       {this.side = ReadingSide.white,
       this.player = '',
       this.rotation,
+      this.guides = false,
       this.bottom = false,
       this.right = false,
       this.font = 16});
@@ -30,13 +31,14 @@ class BookView {
       };
   // Null keeps the fixed phone or tablet default.
   final ReadingRotation? rotation;
-  final bool bottom, right;
+  final bool bottom, right, guides;
   final int font;
 
   BookView copyWith(
           {ReadingSide? side,
           String? player,
           ReadingRotation? rotation,
+          bool? guides,
           bool? bottom,
           bool? right,
           int? font}) =>
@@ -44,6 +46,7 @@ class BookView {
           side: side ?? this.side,
           player: player ?? this.player,
           rotation: rotation ?? this.rotation,
+          guides: guides ?? this.guides,
           bottom: bottom ?? this.bottom,
           right: right ?? this.right,
           font: font ?? this.font);
@@ -55,6 +58,7 @@ class BookView {
         side: ReadingSide.values.asNameMap()[raw['side']] ?? ReadingSide.white,
         player: raw['player'] is String ? (raw['player'] as String).trim() : '',
         rotation: ReadingRotation.values.asNameMap()[raw['rotation']],
+        guides: raw['guides'] == true,
         bottom: raw['bottom'] == true,
         right: raw['right'] == true,
         font: font is int ? font.clamp(14, 26) : 16);
@@ -67,6 +71,7 @@ class BookView {
 
   Map<String, dynamic> get layout => {
         if (rotation != null) 'rotation': rotation!.name,
+        'guides': guides,
         'bottom': bottom,
         'right': right,
         'font': font

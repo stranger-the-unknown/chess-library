@@ -959,7 +959,7 @@ class _PuzzleSolveScreenState extends State<PuzzleSolveScreen> {
                         // bulduğun hamleler siliniyordu.
                         startFen: _game.fen,
                         playerColor: _solverColor,
-                        title: t('puzzles.continueVsEngine'),
+                        title: t('game.vsEngine'),
                       ),
                     ),
                   );

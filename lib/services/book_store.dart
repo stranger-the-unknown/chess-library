@@ -3,11 +3,22 @@ import 'package:flutter/foundation.dart';
 import '../models/study_book.dart';
 import '../models/book_view.dart';
 import 'app_store.dart';
+import 'phone_book_store.dart';
 
 /// Book contents and locations are separate so turning a page never
 /// rewrites a whole library. No persistent cache across backup restores.
 class BookStore {
   static const books = 'study_books_v1';
+  static const readKey = 'study_book_read_v1';
+  static Future<Set<int>> readChapters(String id) async {
+    await _pending;
+    final value = (await _map(readKey))[id];
+    return value is List ? value.whereType<int>().toSet() : <int>{};
+  }
+
+  static Future<void> setRead(String id, Set<int> chapters) =>
+      _edit(readKey, id, chapters.isEmpty ? null : (chapters.toList()..sort()));
+
   static const places = 'study_book_places_v1';
   static const views = 'study_book_views_v1';
   // '@' cannot occur in a book ID. Store both scopes in one atomic write
@@ -15,13 +26,14 @@ class BookStore {
   static const _layout = '@layout';
   static Future<void>? _pending;
 
-  static Future<BookView> view(String id) async {
+  static Future<BookView> view(String id, {bool authorDefault = false}) async {
     await _pending;
     final map = await _map(views);
     final local = map[id];
     final layout = map[_layout];
     return BookView.fromMap({
       if (layout is Map) ...layout,
+      if (authorDefault) 'side': ReadingSide.author.name,
       if (local is Map) ...{'side': local['side'], 'player': local['player']},
     });
   }
@@ -49,6 +61,11 @@ class BookStore {
   static Future<void> _edit(String key, String id, Object? value,
       {Map<String, dynamic>? layout}) {
     final job = (_pending ?? Future<void>.value()).then((_) async {
+      final store = AppStore.instance;
+      if (key == books && store is PhoneBookStore) {
+        await store.edit(id, value as Map<String, dynamic>?);
+        return;
+      }
       final map = await _map(key);
       if (layout != null) map[_layout] = layout;
       if (value == null) {
@@ -72,7 +89,16 @@ class BookStore {
 
   static Future<Map<String, dynamic>> catalog() async {
     await _pending;
+    final store = AppStore.instance;
+    if (store is PhoneBookStore) return store.catalog();
     return _map(books);
+  }
+
+  static Future<String> source(Map meta) async {
+    final store = AppStore.instance;
+    if (store is PhoneBookStore) return store.source(meta);
+    if (meta['source'] is! String) throw const FormatException('source');
+    return meta['source'] as String;
   }
 
   static Future<StudyBook> validate(String raw) async {
@@ -89,12 +115,14 @@ class BookStore {
       'source': raw
     });
     await _edit(places, book.id, null);
+    await _edit(readKey, book.id, null);
   }
 
   static Future<void> remove(String id) async {
     await _edit(books, id, null);
     await _edit(places, id, null);
     await _edit(views, id, null);
+    await _edit(readKey, id, null);
   }
 
   static Future<void> mark(String id, int chapter, int ply) =>

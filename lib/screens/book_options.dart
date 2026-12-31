@@ -77,6 +77,13 @@ Future<void> showBookOptions(
                   onPressed: () => Navigator.pop(context))
             ]),
             const SizedBox(height: 8),
+            SwitchListTile.adaptive(
+                key: const Key('book-guides'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(t('books.guides')),
+                subtitle: Text(t('books.guideHelp')),
+                value: view.guides,
+                onChanged: (v) => onChanged(view.copyWith(guides: v))),
             group(
                 'books.perspective',
                 const {

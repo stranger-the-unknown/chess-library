@@ -16,6 +16,8 @@ class BooksScreen extends StatefulWidget {
 class _BooksScreenState extends State<BooksScreen> {
   Map<String, dynamic> _books = {};
   bool _busy = false;
+  // Retain just the last validated volume while this shelf is on screen.
+  StudyBook? _recent;
 
   @override
   void initState() {
@@ -50,8 +52,10 @@ class _BooksScreenState extends State<BooksScreen> {
   }
 
   Future<void> _open(StudyBook book) async {
+    _recent = book;
     final place = await BookStore.location(book);
-    final view = await BookStore.view(book.id);
+    final view =
+        await BookStore.view(book.id, authorDefault: book.authorDefault);
     if (!mounted) return;
     await Navigator.push(
         context,
@@ -93,6 +97,7 @@ class _BooksScreenState extends State<BooksScreen> {
           return;
         }
         await BookStore.remove(id);
+        if (_recent?.id == id) _recent = null;
         _books = await BookStore.catalog();
       });
 
@@ -176,10 +181,9 @@ class _BooksScreenState extends State<BooksScreen> {
           t('books.count', {'n': meta['count'] ?? '?'})
         ].join(' · '),
         () => _run(() async {
-              if (meta['source'] is! String) {
-                throw const FormatException('source');
-              }
-              final book = await BookStore.validate(meta['source']);
+              final book = _recent?.id == id
+                  ? _recent!
+                  : await BookStore.validate(await BookStore.source(meta));
               if (book.id != id) throw const FormatException('id');
               if (mounted) await _open(book);
             }));

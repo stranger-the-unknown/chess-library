@@ -162,7 +162,7 @@ class _PuzzleCollectionsScreenState extends State<PuzzleCollectionsScreen> {
           ),
         ],
       ),
-      body: _loading
+      body: SafeArea(top:false,child:_loading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _load,
@@ -187,7 +187,7 @@ class _PuzzleCollectionsScreenState extends State<PuzzleCollectionsScreen> {
                         },
                       ),
               ),
-            ),
+            )),
     );
   }
 

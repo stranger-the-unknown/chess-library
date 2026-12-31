@@ -41,7 +41,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(t('nav.settings'))),
-      body: AnimatedBuilder(
+      body: SafeArea(top:false,child:AnimatedBuilder(
         animation: _settings,
         builder: (context, _) => ContentInset(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -509,7 +509,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 

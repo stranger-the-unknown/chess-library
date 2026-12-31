@@ -60,7 +60,7 @@ class _PlaylistOrderScreenState extends State<PlaylistOrderScreen> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text(t('lists.order'))),
-      body: _loading
+      body: SafeArea(top:false,child:_loading
           ? const Center(child: CircularProgressIndicator())
           : ContentWidth(
               child: Column(
@@ -123,7 +123,7 @@ class _PlaylistOrderScreenState extends State<PlaylistOrderScreen> {
                   ),
                 ],
               ),
-            ),
+            )),
     );
   }
 }

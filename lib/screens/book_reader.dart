@@ -16,6 +16,7 @@ import '../services/book_store.dart';
 import '../services/sound_service.dart';
 import '../widgets/app_dialogs.dart';
 import '../widgets/chess_board_widget.dart';
+import '../widgets/book_reference.dart';
 import 'game_screen.dart';
 
 class BookReader extends StatefulWidget {
@@ -47,7 +48,14 @@ class _BookReaderState extends State<BookReader> {
       ValueNotifier(widget.initialView ?? const BookView());
   BookLine get _mainLine => widget.book.chapters[_chapter];
   late bool _reversed = widget.reversed;
-  bool get _flipped => _prefs.value.flippedFor(_mainLine) != _reversed;
+  bool get _flipped {
+    final view = _prefs.value;
+    final side = view.matchedSide(_mainLine) ??
+        (view.side == ReadingSide.author
+            ? _line.flipped
+            : view.flippedFor(_mainLine));
+    return side != _reversed;
+  }
 
   void _flip() {
     final view = _prefs.value;
@@ -86,6 +94,19 @@ class _BookReaderState extends State<BookReader> {
   final _text = ScrollController();
   final _notation = ScrollController();
   final _active = GlobalKey();
+  BoardReference? _reference;
+  void _point(BoardReference ref) {
+    setState(() => _reference = _reference?.label == ref.label ? null : ref);
+  }
+
+  Widget _prose(String value, TextStyle? style, {bool selectable = false}) {
+    if (_prefs.value.guides && !_trial) {
+      return ReferenceText(value, style: style, onTap: _point);
+    }
+    return selectable
+        ? SelectableText(value, style: style)
+        : Text(value, style: style);
+  }
 
   @override
   void initState() {
@@ -102,7 +123,8 @@ class _BookReaderState extends State<BookReader> {
   Future<void> _loadView() async {
     final original = _prefs.value;
     try {
-      final view = await BookStore.view(widget.book.id);
+      final view = await BookStore.view(widget.book.id,
+          authorDefault: widget.book.authorDefault);
       if (!mounted || !identical(original, _prefs.value)) return;
       _prefs.value = view;
       if (original.rotation != view.rotation) {
@@ -114,6 +136,7 @@ class _BookReaderState extends State<BookReader> {
   }
 
   Future<void> _changeView(BookView view) async {
+    if (!view.guides) _reference = null;
     final rotate = view.rotation != _prefs.value.rotation;
     _prefs.value = view;
     if (rotate) DisplayOrientation.reading(view.rotation);
@@ -156,6 +179,7 @@ class _BookReaderState extends State<BookReader> {
   }
 
   void _go(int ply, {int? chapter, bool correct = false}) {
+    _reference = null;
     final play = chapter == null && ply == _ply + 1;
     if (chapter == null && ply == _ply) return;
     setState(() {
@@ -315,6 +339,15 @@ class _BookReaderState extends State<BookReader> {
   }
 
   Future<void> _contents() async {
+    Set<int> marked;
+    try {
+      marked = await BookStore.readChapters(widget.book.id);
+    } catch (_) {
+      if (mounted) AppDialogs.snack(context, t('books.readError'));
+      return;
+    }
+    if (!mounted) return;
+    bool saving = false;
     final active = GlobalKey();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final row = active.currentContext;
@@ -325,41 +358,75 @@ class _BookReaderState extends State<BookReader> {
       showDragHandle: true,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (context) => SafeArea(
-        child: ConstrainedBox(
-          constraints:
-              BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .8),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            ListTile(
-              title: Text(t('books.contents'),
-                  style: Theme.of(context).textTheme.titleLarge),
-              subtitle: Tooltip(
-                  message: widget.book.title,
-                  child: Text(widget.book.title,
-                      maxLines: 2, overflow: TextOverflow.ellipsis)),
-            ),
-            Flexible(
-                child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                for (final (i, chapter) in widget.book.chapters.indexed)
-                  ListTile(
-                    key: i == _chapter ? active : null,
-                    selected: i == _chapter,
-                    selectedTileColor:
-                        Theme.of(context).colorScheme.secondaryContainer,
-                    leading: Text('${i + 1}'),
-                    title: Text(chapter.title),
-                    subtitle: chapter.pairing == null ||
-                            chapter.pairing == chapter.title
-                        ? null
-                        : Text(chapter.pairing!),
-                    onTap: () => Navigator.pop(context, i),
-                  ),
-              ]),
-            )),
-          ]),
-        ),
-      ),
+      builder: (context) => StatefulBuilder(
+          builder: (context, update) => SafeArea(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * .8),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    ListTile(
+                      title: Text(t('books.contents'),
+                          style: Theme.of(context).textTheme.titleLarge),
+                      subtitle: Tooltip(
+                          message: widget.book.title,
+                          child: Text(widget.book.title,
+                              maxLines: 2, overflow: TextOverflow.ellipsis)),
+                    ),
+                    Flexible(
+                        child: SingleChildScrollView(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        for (final (i, chapter) in widget.book.chapters.indexed)
+                          ListTile(
+                            key: i == _chapter ? active : null,
+                            selected: i == _chapter,
+                            selectedTileColor: Theme.of(context)
+                                .colorScheme
+                                .secondaryContainer,
+                            leading: Text('${i + 1}'),
+                            trailing: IconButton(
+                                key: ValueKey('read-$i'),
+                                tooltip: t(marked.contains(i)
+                                    ? 'books.unread'
+                                    : 'books.read'),
+                                icon: Icon(
+                                    marked.contains(i)
+                                        ? Icons.check_circle
+                                        : Icons.circle_outlined,
+                                    color: marked.contains(i)
+                                        ? Theme.of(context).colorScheme.primary
+                                        : null),
+                                onPressed: () async {
+                                  if (saving) return;
+                                  saving = true;
+                                  final next = {...marked};
+                                  if (!next.add(i)) next.remove(i);
+                                  try {
+                                    await BookStore.setRead(
+                                        widget.book.id, next);
+                                    if (context.mounted) {
+                                      update(() => marked = next);
+                                    }
+                                  } catch (_) {
+                                    if (context.mounted) {
+                                      AppDialogs.snack(
+                                          context, t('books.saveError'));
+                                    }
+                                  } finally {
+                                    saving = false;
+                                  }
+                                }),
+                            title: Text(chapter.title),
+                            subtitle: chapter.pairing == null ||
+                                    chapter.pairing == chapter.title
+                                ? null
+                                : Text(chapter.pairing!),
+                            onTap: () => Navigator.pop(context, i),
+                          ),
+                      ]),
+                    )),
+                  ]),
+                ),
+              )),
     );
     if (mounted && index != null) _go(0, chapter: index);
   }
@@ -494,7 +561,7 @@ class _BookReaderState extends State<BookReader> {
                           padding: const EdgeInsets.only(bottom: 10),
                           child: switch (block) {
                             BookParagraph(:final value) =>
-                              SelectableText(value, style: prose),
+                              _prose(value, prose, selectable: true),
                             BookLine line => _example(line, colors)
                           }),
                     if (!_trial &&
@@ -518,11 +585,11 @@ class _BookReaderState extends State<BookReader> {
                                         ?.copyWith(
                                             color: colors.onPrimaryContainer)),
                                 const SizedBox(height: 5),
-                                Text(pending.question!,
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(
-                                            color: colors.onPrimaryContainer,
-                                            fontWeight: FontWeight.w600)),
+                                _prose(
+                                    pending.question!,
+                                    theme.textTheme.titleMedium?.copyWith(
+                                        color: colors.onPrimaryContainer,
+                                        fontWeight: FontWeight.w600)),
                                 if (_wrong)
                                   Padding(
                                       padding: const EdgeInsets.only(top: 6),
@@ -533,8 +600,9 @@ class _BookReaderState extends State<BookReader> {
                                 if (_hint)
                                   Padding(
                                       padding: const EdgeInsets.only(top: 6),
-                                      child: Text(pending.hint!,
-                                          style: TextStyle(
+                                      child: _prose(
+                                          pending.hint!,
+                                          TextStyle(
                                               color:
                                                   colors.onPrimaryContainer))),
                               ])),
@@ -741,6 +809,12 @@ class _BookReaderState extends State<BookReader> {
                           flipped: _flipped,
                           interactive: true,
                           onMove: _try,
+                          references: !_trial && _prefs.value.guides
+                              ? _reference?.squares ?? const []
+                              : const [],
+                          arrows: !_trial && _prefs.value.guides
+                              ? _reference?.arrows ?? const []
+                              : const [],
                           lastMove: _cursor > 0
                               ? _history[_cursor - 1].move
                               : _current?.move,

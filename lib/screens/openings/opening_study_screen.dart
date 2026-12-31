@@ -883,7 +883,7 @@ class _StudyViewState extends State<_StudyView> {
                         mode: GameMode.versusEngine,
                         startFen: _game.fen,
                         playerColor: _game.sideToMove,
-                        title: t('openings.continueVsEngine'),
+                        title: t('game.vsEngine'),
                       ),
                     ),
                   );

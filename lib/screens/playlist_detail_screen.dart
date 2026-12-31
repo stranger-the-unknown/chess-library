@@ -755,7 +755,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
               icon: const Icon(Icons.play_arrow_rounded),
               label: Text(t('puzzles.continue')),
             ),
-      body: _loading
+      body: SafeArea(top:false,child:_loading
           ? const Center(child: CircularProgressIndicator())
           : total == 0
               ? _emptyState(scheme)
@@ -766,7 +766,7 @@ class _PlaylistDetailScreenState extends State<PlaylistDetailScreen> {
                       _filterBanner(scheme, visible.length),
                     Expanded(child: _list(visible, scheme)),
                   ],
-                ),
+                )),
     );
   }
 

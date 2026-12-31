@@ -284,7 +284,7 @@ class _PgnImportScreenState extends State<PgnImportScreen> {
       // pencerenin kenarına yakınken fare tekerleği hiçbir şey yapmıyor.
       // Üstteki özet, süzgeç ve alttaki düğmeler kaydırılmadığı için
       // eskisi gibi ortalanmış duruyor.
-      body: Column(
+      body: SafeArea(top:false,child:Column(
         children: [
           ContentWidth(
             child: Container(
@@ -428,7 +428,7 @@ class _PgnImportScreenState extends State<PgnImportScreen> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 

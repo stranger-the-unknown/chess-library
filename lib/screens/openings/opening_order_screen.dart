@@ -101,7 +101,7 @@ class _OpeningOrderScreenState extends State<OpeningOrderScreen> {
               : t('openings.orderVariationsOf', {'family': widget.family}),
         ),
       ),
-      body: _loading
+      body: SafeArea(top:false,child:_loading
           ? const Center(child: CircularProgressIndicator())
           : ContentWidth(
               child: Column(
@@ -181,7 +181,7 @@ class _OpeningOrderScreenState extends State<OpeningOrderScreen> {
                   ),
                 ],
               ),
-            ),
+            )),
     );
   }
 }

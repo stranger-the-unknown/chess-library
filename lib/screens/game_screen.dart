@@ -21,6 +21,7 @@ import '../services/board_image_service.dart';
 import '../services/engine/engine_service.dart';
 import '../services/engine/maia/maia_player.dart';
 import '../services/unsaved_work.dart';
+import '../services/study_draft.dart';
 import '../services/settings_service.dart';
 import '../services/recording_session.dart';
 import '../services/screen_awake.dart';
@@ -111,7 +112,10 @@ class GameScreen extends StatefulWidget {
   final String? whiteName;
   final String? blackName;
 
+  final bool workspace;
+  final StudyDraft? draft;
   const GameScreen({
+    this.workspace=false, this.draft,
     super.key,
     this.mode = GameMode.analysis,
     this.pgnContent,
@@ -267,7 +271,7 @@ class _GameScreenState extends State<GameScreen> {
   /// Kaybolacak bir şey var mı? (Kayıtlı bir oyunu okurken yok: oradaki
   /// hamleler deneme sayılıyor ve oyunun kendisine yazılmıyor.)
   bool get _unsaved =>
-      !_replayMode && _history.isNotEmpty && !_savedToList;
+      (!widget.workspace || _draftFailed) && !_replayMode && _history.isNotEmpty && !_savedToList;
 
   Future<void> _onPopInvoked(bool didPop, Object? result) async {
     // Kayıt sürerken geri tuşu bir şey yapmıyor (bkz. [_recordScreen]).
@@ -324,6 +328,26 @@ class _GameScreenState extends State<GameScreen> {
   int _analysisToken = 0;
   final Queue<MoveEntry> _lineMoves = Queue<MoveEntry>();
   Timer? _lineTimer;
+  // An isolated exercise preview must not replace the home study or
+  // start an unsaved game. A position set inside the workspace is editable.
+  bool get _keepEngineLine => _freeBoard &&
+      (widget.workspace || widget.editFrom != null || widget.startFen == null);
+  ({List<MoveEntry> path, int cursor})? _beforeEngine;
+
+  void _returnFromEngine() {
+    final bookmark=_beforeEngine;
+    if(bookmark==null || !_lines.lines.contains(bookmark.path))return;
+    _stopAutoPlay();
+    _cancelLine();
+    setState((){
+      _lines.selected=_lines.lines.indexOf(bookmark.path);
+      _cursor=bookmark.cursor;
+      _game=_positionAt(_cursor);
+      _animateBoard=false;
+      _beforeEngine=null;
+    });
+    _afterPositionChanged();
+  }
 
   late EngineLevel _level;
 
@@ -352,6 +376,28 @@ class _GameScreenState extends State<GameScreen> {
         (widget.playerColor == engine.Color.black &&
             widget.mode == GameMode.versusEngine);
     _loadInitialPosition();
+    final draft=widget.draft;
+    if (widget.workspace && draft!=null) {
+      _startFen=draft.fen;
+      _blackFirst=engine.ChessGame.fromFen(_startFen).sideToMove==engine.Color.black;
+      _history.addAll(MoveEntry.fromUciList(draft.paths.first,startFen:_startFen));
+      _lines.load(draft.paths.skip(1).toList(),_startFen);
+      if(_lines.lines.length==draft.paths.length && _lines.lines.indexed.every((p)=>p.$2.length==draft.paths[p.$1].length)){
+        _lines.selected=draft.active;
+        _cursor=draft.cursor;
+        _flipped=draft.flipped;
+        for(final (i,result) in draft.results.indexed){
+          if(result!=null) _results[_lines.lines[i]]=result;
+        }
+        _game=_positionAt(_cursor);
+        _animateBoard=false;
+      }else{
+        _loadInitialPosition();
+        _warning=t('game.draftError');
+        _draftFailed=true;
+        _unreadable=true;
+      }
+    }
     // Listede önceki oyundan geçildiyse analiz açık kalıyor. Motor hemen
     // sorulmuyor: önceki oyunun ekranı kapanırken motordaki her işi
     // iptal ediyor ve bu, aynı karede başlatılan isteği de düşürürdü.
@@ -370,6 +416,22 @@ class _GameScreenState extends State<GameScreen> {
     // Pencere kapatılırken (Windows) kaydedilmemiş hamle var mı diye
     // uygulama düzeyinde sorulabilsin.
     UnsavedWork.register(_hasUnsavedWork);
+  }
+
+  bool _draftFailed=false;
+  bool _unreadable=false;
+  Future<void> _remember() async {
+    if(!widget.workspace || !_freeBoard || _unreadable) return;
+    try{
+      await StudyDraft.write(_startFen,_lines,_cursor,_flipped,
+        [for(final line in _lines.lines) _results[line]]);
+      if(mounted && _draftFailed) setState(()=>_draftFailed=false);
+    }catch(_){
+      if(mounted && !_draftFailed){
+        setState(()=>_draftFailed=true);
+        AppDialogs.snack(context,t('game.draftError'));
+      }
+    }
   }
 
   bool _hasUnsavedWork() => _unsaved;
@@ -508,7 +570,7 @@ class _GameScreenState extends State<GameScreen> {
   // Hamleler
   // -------------------------------------------------------------------------
 
-  void _onBoardMove(engine.ChessMove move) {
+  void _onBoardMove(engine.ChessMove move, {bool fromLine=false}) {
     _stopAutoPlay();
     // Kayıtlı oyunda tahtaya oynamak oyunu değiştirmez, denemedir.
     if (_replayMode || _explore.isNotEmpty) {
@@ -538,7 +600,7 @@ class _GameScreenState extends State<GameScreen> {
     });
 
     _announce(entry);
-    _afterPositionChanged();
+    _afterPositionChanged(fromLine:fromLine);
 
     if (widget.mode == GameMode.versusEngine) _maybePlayEngineMove();
   }
@@ -668,7 +730,7 @@ class _GameScreenState extends State<GameScreen> {
   /// Ekrandaki hız düğmesi: ayara yazıyor, izleme sürüyorsa hemen geçerli.
   void _setWatchSpeed(WatchSpeed speed) {
     SettingsService.instance.gameWatchSpeed = speed;
-    if (_lineMoves.isNotEmpty && _explore.isNotEmpty) _scheduleLineStep();
+    if (_lineMoves.isNotEmpty && (_explore.isNotEmpty || (_keepEngineLine && _cursor>=0))) { _scheduleLineStep(); }
     if (_autoPlaying) _startAutoTimer();
     setState(() {});
   }
@@ -921,6 +983,7 @@ class _GameScreenState extends State<GameScreen> {
       _game.sideToMove != widget.playerColor;
 
   void _afterPositionChanged({bool fromLine = false}) {
+    unawaited(_remember());
     if (!fromLine) _cancelLine();
     if (!_analysisOn) return;
     _analysisDebounce?.cancel();
@@ -1227,6 +1290,7 @@ class _GameScreenState extends State<GameScreen> {
       _startFen = fen;
       // Artık kayıtlı oyun değil, bu konumdan başlayan serbest bir tahta.
       _loadedGame = false;
+      _beforeEngine=null;
       _lines.reset();
       _results.clear();
       _tags.clear();
@@ -1311,7 +1375,7 @@ class _GameScreenState extends State<GameScreen> {
       _resultText = loser == engine.Color.white ? '0-1' : '1-0';
     });
     SoundService.instance.playGameEnd();
-    // review removed
+    unawaited(_remember());
   }
 
   Future<void> _restart({bool skipConfirm = false}) async {
@@ -1356,11 +1420,19 @@ class _GameScreenState extends State<GameScreen> {
     setState(() {
       _analysis = null;
       _evalScoreCp = null;
+      _beforeEngine=null;
       _lines.reset();
       _results.clear();
       _tags.clear();
       _explore.clear();
       _cursor = -1;
+      if(widget.workspace){
+        _startFen=engine.ChessGame().fen;
+        _blackFirst=false;
+        _flipped=false;
+        _unreadable=false;
+        _warning=null;
+      }
       _game = engine.ChessGame.fromFen(_startFen);
       _resultText = null;
       _analysis = null;
@@ -1626,7 +1698,8 @@ class _GameScreenState extends State<GameScreen> {
       appBar: _recordingLocked ? null : AppBar(
         title: !widget.showTitle
             ? null
-            : Text(
+            : FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,
+              child:Text(
                 widget.title ??
                     (widget.mode == GameMode.versusEngine
                         // Düzey burada yazmıyor: dar ekranda başlığa
@@ -1634,7 +1707,7 @@ class _GameScreenState extends State<GameScreen> {
                         // yanındaki oyuncu satırında yazıyor.
                         ? t('game.vsEngine')
                         : t('game.board')),
-              ),
+              )),
         actions: [
           IconButton(
             tooltip: t(settings.cinematic ? 'studio.2d' : 'studio.3d'),
@@ -1645,7 +1718,7 @@ class _GameScreenState extends State<GameScreen> {
           IconButton(
             tooltip: t('common.flipBoard'),
             icon: const Icon(Icons.swap_vert_rounded),
-            onPressed: () => setState(() => _flipped = !_flipped),
+            onPressed: () {setState(() => _flipped = !_flipped); unawaited(_remember());},
           ),
           if (_blindfold)
             IconButton(
@@ -1725,7 +1798,7 @@ class _GameScreenState extends State<GameScreen> {
                         mode: GameMode.versusEngine,
                         startFen: _game.fen,
                         playerColor: _game.sideToMove,
-                        title: t('game.continueVsEngine'),
+                        title: t('game.vsEngine'),
                       ),
                     ),
                   );
@@ -2158,7 +2231,7 @@ class _GameScreenState extends State<GameScreen> {
           ),
           // Sonuç kartı ve deneme kartı aynı yerde (bkz. [_noticeSlot]).
           if (_resultText != null || _replayMode || _explore.isNotEmpty ||
-              (_freeBoard && _analysisOn && !_blindfold))
+              (_freeBoard && !_keepEngineLine))
             _noticeSlot(scheme),
           _controls(scheme),
         ],
@@ -2500,6 +2573,7 @@ class _GameScreenState extends State<GameScreen> {
         _lines.promote(selected);
         _savedToList = false;
       });
+      unawaited(_remember());
       AppDialogs.snack(context, "${t('game.mainLine')} · ${t('game.variation', {'n': selected})}");
       return;
     }
@@ -2517,25 +2591,46 @@ class _GameScreenState extends State<GameScreen> {
         _results.remove(removed);
         _savedToList = false;
         if (switchBack) {
-          _cursor = AnalysisLines.divergence(removed, _history) - 1;
+          _cursor = _history.length - 1;
           _game = _positionAt(_cursor);
           _animateBoard = false;
           _explore.clear();
           _resigned = false;
         }
       });
-      if (switchBack) _afterPositionChanged();
+      if (switchBack) { _afterPositionChanged(); } else { unawaited(_remember()); }
       return;
     }
     if (selected == _lines.selected) return;
-    final at = AnalysisLines.divergence(_history, _lines.lines[selected]);
     setState(() {
+      _beforeEngine=null;
       _lines.selected = selected;
-      _cursor = at.clamp(-1, _history.length - 1);
+      _cursor = _history.length - 1;
       _game = _positionAt(_cursor);
       _animateBoard = false;
       _explore.clear();
       _resigned = false;
+    });
+    _afterPositionChanged();
+  }
+
+  Future<void> _cutHere(int at) async {
+    _stopAutoPlay();
+    _cancelLine();
+    final cut=_lines.previewCut(at);
+    final move=_history[at].san;
+    if(!await AppDialogs.confirm(context,title:t('game.cutHere',{'move':move}),
+        message:t('game.cutCount',{'n':cut.moves,'v':cut.branches}),
+        confirmLabel:t('common.delete'),destructive:true) || !mounted) {return;}
+    setState((){
+      for(final leaf in cut.leaves){ _results.remove(leaf); }
+      _beforeEngine=null;
+      _lines.cut(at);
+      _cursor=at-1;
+      _animateBoard=false;
+      _savedToList=false;
+      _resigned=false;
+      _game=_positionAt(_cursor);
     });
     _afterPositionChanged();
   }
@@ -2546,10 +2641,12 @@ class _GameScreenState extends State<GameScreen> {
       moves: _history,
       currentIndex: _cursor,
       onMoveTap: _userGoTo,
+      onMoveLongPress: _freeBoard && !_recordingLocked ? _cutHere : null,
       blackFirst: _blackFirst,
       vertical: vertical,
     );
-    if (_lines.lines.length < 2 || _recordingLocked) return moves;
+    final canReturn=_beforeEngine!=null && _lines.lines.contains(_beforeEngine!.path);
+    if ((_lines.lines.length < 2 && !canReturn) || _recordingLocked) return moves;
     final button = IconButton(
       tooltip: t('game.variations'),
       onPressed: _chooseLine,
@@ -2560,7 +2657,13 @@ class _GameScreenState extends State<GameScreen> {
     );
     return Flex(
       direction: vertical ? Axis.vertical : Axis.horizontal,
-      children: [button, Expanded(child: moves)],
+      children: [
+        if (_lines.lines.length>1) button,
+        if (canReturn) IconButton(
+          tooltip:t('game.backToGame'),
+          onPressed:_returnFromEngine,
+          icon:const Icon(Icons.undo_rounded)),
+        Expanded(child: moves)],
     );
   }
 
@@ -2705,7 +2808,7 @@ class _GameScreenState extends State<GameScreen> {
     _lineTimer?.cancel();
     final settings = SettingsService.instance;
     final delay = settings.moveDelay(
-        _explore.last.san, settings.gameWatchSpeed.pace);
+        _keepEngineLine ? _history[_cursor].san : _explore.last.san, settings.gameWatchSpeed.pace);
     _lineTimer = Timer(delay, _playLineStep);
   }
 
@@ -2714,7 +2817,11 @@ class _GameScreenState extends State<GameScreen> {
     _lineTimer = null;
     if (ModalRoute.isCurrentOf(context) != true) return;
     final next = _lineMoves.removeFirst();
-    _exploreMove(next.move, fromLine: true);
+    if (_keepEngineLine) {
+      _onBoardMove(next.move, fromLine:true);
+    } else {
+      _exploreMove(next.move, fromLine: true);
+    }
     if (_lineMoves.isNotEmpty) _scheduleLineStep();
   }
 
@@ -2731,6 +2838,7 @@ class _GameScreenState extends State<GameScreen> {
       return;
     }
     _cancelLine();
+    if (_keepEngineLine) _beforeEngine=(path:_history,cursor:_cursor);
     _lineMoves.addAll(moves.take(count));
     _playLineStep();
   }
@@ -2752,7 +2860,7 @@ class _GameScreenState extends State<GameScreen> {
     final strip = Container(
       width: double.infinity,
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
         color: scheme.surfaceContainer,
         borderRadius: BorderRadius.circular(12),
@@ -2807,7 +2915,7 @@ class _GameScreenState extends State<GameScreen> {
   double _engineStripHeightFor(BuildContext context, double? boardSide) {
     final font = Layout.engineFontSize(boardSide);
     final scaled = MediaQuery.textScalerOf(context).scale(font);
-    return scaled * 1.25 * 2 + 20;
+    return scaled * 1.25 * 2 + 14;
   }
 
   /// Beyaz bakisi; pozitifte acik +.
@@ -2904,7 +3012,7 @@ class _GameScreenState extends State<GameScreen> {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: EdgeInsets.symmetric(vertical: _replayMode ? 7 : 10),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.18),
         border: Border.all(color: color.withValues(alpha: 0.5)),

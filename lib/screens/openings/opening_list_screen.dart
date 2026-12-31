@@ -591,7 +591,7 @@ class _OpeningListScreenState extends State<OpeningListScreen> {
           ),
         ),
       ),
-      body: _loading
+      body: SafeArea(top:false,child:_loading
           ? const Center(child: CircularProgressIndicator())
           : ContentInset(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -677,7 +677,7 @@ class _OpeningListScreenState extends State<OpeningListScreen> {
                     _familyTile(family, grouped[family]!, scheme, counts),
                 ],
               ),
-            ),
+            )),
     );
   }
 

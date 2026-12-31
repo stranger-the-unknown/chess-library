@@ -11,6 +11,7 @@ class MoveList extends StatefulWidget {
   final List<MoveEntry> moves;
   final int currentIndex;
   final ValueChanged<int> onMoveTap;
+  final ValueChanged<int>? onMoveLongPress;
   final bool vertical;
   final bool recording;
 
@@ -32,6 +33,7 @@ class MoveList extends StatefulWidget {
     required this.moves,
     required this.currentIndex,
     required this.onMoveTap,
+    this.onMoveLongPress,
     this.vertical = false,
     this.recording = false,
     this.blackFirst = false,
@@ -255,6 +257,7 @@ class _MoveListState extends State<MoveList> {
           mouseCursor: kClickable,
           key: _scroller.keyFor(index),
           borderRadius: BorderRadius.circular(8),
+          onLongPress: hidden || widget.onMoveLongPress == null ? null : () => widget.onMoveLongPress!(index),
           onTap: hidden ? null : () => widget.onMoveTap(index),
           child: AnimatedContainer(
             duration: widget.recording ? Duration.zero : const Duration(milliseconds: 140),

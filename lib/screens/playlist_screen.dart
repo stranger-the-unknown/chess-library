@@ -212,7 +212,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
           ),
         ],
       ),
-      body: _body(scheme),
+      body: SafeArea(top:false,child:_body(scheme)),
     );
   }
 

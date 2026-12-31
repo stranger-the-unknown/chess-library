@@ -708,7 +708,7 @@ class SettingsService extends ChangeNotifier {
 ///
 /// Tek kaynak burasıdır; `pubspec.yaml` ile aynı olduğu testle denetlenir.
 /// Hakkında bölümünde ve yedek dosyasının başlığında görünür.
-const String appVersionName = '11.6';
+const String appVersionName = '11.7';
 
 class BoardAssets {
   BoardAssets._();

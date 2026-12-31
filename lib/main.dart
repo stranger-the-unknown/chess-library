@@ -1,4 +1,5 @@
-import 'dart:io' show Platform;
+import 'dart:io' show Directory, Platform;
+import 'services/phone_book_store.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -55,6 +56,16 @@ Future<void> main() async {
       // (bkz. MemoryStore); ilk karede kalıcı bir uyarıyla söyleniyor.
       _storeReadOnly = opened.readOnly;
     } catch (_) {}
+  }
+  if (!kIsWeb && Platform.isAndroid) {
+    try {
+      final support=await getApplicationSupportDirectory();
+      AppStore.instance=PhoneBookStore(Directory('${support.path}/study-books'));
+    } on Exception {
+      // If Android cannot resolve app storage, never write a parallel
+      // catalog over an existing library.
+      _storeReadOnly=true;
+    }
   }
   if (PrefsRecovery.quarantined.value != null) {
     // Tercih dosyası bozuk çıktı. Veri artık ayrı dosyalarda durduğu için

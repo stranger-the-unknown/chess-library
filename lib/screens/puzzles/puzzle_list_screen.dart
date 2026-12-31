@@ -628,7 +628,7 @@ class _PuzzleListScreenState extends State<PuzzleListScreen> {
               icon: const Icon(Icons.play_arrow_rounded),
               label: Text(t('puzzles.continue')),
             ),
-      body: _loading
+      body: SafeArea(top:false,child:_loading
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
@@ -653,7 +653,7 @@ class _PuzzleListScreenState extends State<PuzzleListScreen> {
                         ),
                 ),
               ],
-            ),
+            )),
     );
   }
 

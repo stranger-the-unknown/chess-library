@@ -107,6 +107,7 @@ class BackupService {
     'playlists_player_v1',
     'playlists_filters_v1',
     'study_books_v1',
+    'study_book_read_v1',
     'study_book_places_v1',
     'study_book_views_v1',
   ];

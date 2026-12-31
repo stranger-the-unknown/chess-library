@@ -10,6 +10,44 @@ class AnalysisLines {
   List<List<String>> get variations =>
       [for (final line in lines.skip(1)) line.map((m) => m.uci).toList()];
 
+  // Descendants share the full path THROUGH the chosen move. A sibling
+  // replying differently at the same ply is outside the cut.
+  ({int moves, int branches, List<List<MoveEntry>> leaves}) previewCut(int at) {
+    RangeError.checkValidIndex(at, current);
+    final leaves = [
+      for (final line in lines)
+        if (divergence(line, current) > at) line
+    ];
+    // Each shared prefix represents only one move on the board.
+    final edges = <(int, String), int>{};
+    for (final line in leaves) {
+      var node = 0;
+      for (final move in line.skip(at)) {
+        node = edges.putIfAbsent((node, move.uci), () => edges.length + 1);
+      }
+    }
+    return (moves: edges.length, branches: leaves.length, leaves: leaves);
+  }
+
+  void cut(int at) {
+    final old = current;
+    final deleted = previewCut(at).leaves;
+    final main = deleted.contains(lines.first);
+    lines.removeWhere(deleted.contains);
+    final next = lines.where((l) => divergence(old, l) >= at).firstOrNull;
+    if (next != null) {
+      if (main) {
+        lines.remove(next);
+        lines.insert(0, next);
+      }
+      selected = lines.indexOf(next);
+    } else {
+      // Keep the shared stem if the cut also took its last continuation.
+      selected = main ? 0 : lines.length;
+      lines.insert(selected, old.take(at).toList());
+    }
+  }
+
   void promote(int index) {
     final active = current;
     lines.insert(0, lines.removeAt(index));

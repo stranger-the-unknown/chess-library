@@ -150,7 +150,7 @@ class _OpeningVisibilityScreenState extends State<OpeningVisibilityScreen> {
           ),
         ),
       ),
-      body: _loading
+      body: SafeArea(top:false,child:_loading
           ? const Center(child: CircularProgressIndicator())
           : _families.isEmpty
               ? Center(
@@ -249,7 +249,7 @@ class _OpeningVisibilityScreenState extends State<OpeningVisibilityScreen> {
                       ),
                     ),
                   ],
-                ),
+                )),
     );
   }
 }

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../l10n/app_strings.dart';
 import '../models/chess_engine.dart' as engine;
 import '../services/file_pick.dart';
+import '../services/study_draft.dart';
 import '../services/pgn_import_service.dart';
 import '../services/engine/engine_service.dart';
 import '../services/settings_service.dart';
@@ -112,12 +113,18 @@ class HomeScreen extends StatelessWidget {
             icon: Icons.grid_on_rounded,
             title: t('home.freeBoard'),
             subtitle: t('home.freeBoardSub'),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => GameScreen(title: t('home.freeBoard')),
-              ),
-            ),
+            onTap: () async {
+              try {
+                final draft=await StudyDraft.read();
+                if(!context.mounted || ModalRoute.isCurrentOf(context)!=true) return;
+                await Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => GameScreen(title: t('home.freeBoard'),
+                      workspace:true,draft:draft),
+                ));
+              } catch (_) {
+                if(context.mounted) AppDialogs.snack(context,t('game.draftError'));
+              }
+            },
           ),
           gap,
           _card(
